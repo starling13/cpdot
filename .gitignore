@@ -1,0 +1,15 @@
+# Build directories
+build/
+cmake-build-*/
+
+# Object and binary files
+*.o
+*.a
+*.so
+*.exe
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

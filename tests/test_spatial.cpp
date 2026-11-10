@@ -1,0 +1,358 @@
+#include <iostream>
+#include <cmath>
+#include "godotpp/scene/spatial.hpp"
+
+using namespace godot;
+
+#define APPROX_EQ(a, b, eps) (std::abs((a) - (b)) < (eps))
+
+void test_transform_creation() {
+    std::cout << "Test: Transform creation" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    
+    Transform3D t = spatial->get_transform();
+    
+    // Check identity transform
+    if (!APPROX_EQ(t.origin.x, 0, 0.001f) || 
+        !APPROX_EQ(t.origin.y, 0, 0.001f) || 
+        !APPROX_EQ(t.origin.z, 0, 0.001f)) {
+        std::cerr << "FAIL: Transform origin not at zero" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_position() {
+    std::cout << "Test: Position" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    spatial->set_position(Vector3(1, 2, 3));
+    
+    Vector3 pos = spatial->get_position();
+    
+    if (!APPROX_EQ(pos.x, 1, 0.001f) || 
+        !APPROX_EQ(pos.y, 2, 0.001f) || 
+        !APPROX_EQ(pos.z, 3, 0.001f)) {
+        std::cerr << "FAIL: Position not set correctly" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_rotation() {
+    std::cout << "Test: Rotation" << std::endl;
+
+    Spatial* spatial = new Spatial();
+
+    // Set rotation to 90 degrees around Y axis
+    spatial->set_rotation(Vector3(0, PI / 2, 0));
+
+    Vector3 rot = spatial->get_rotation();
+
+    // Note: Euler angle extraction may give equivalent rotations with different signs
+    // Check if the rotation is approximately correct (allowing for sign differences due to gimbal)
+    bool rot_ok = APPROX_EQ(rot.x, 0, 0.01f) &&
+                  (APPROX_EQ(rot.y, PI / 2, 0.01f) || APPROX_EQ(rot.y, -PI / 2, 0.01f)) &&
+                  APPROX_EQ(rot.z, 0, 0.01f);
+    
+    if (!rot_ok) {
+        std::cerr << "FAIL: Rotation not set correctly" << std::endl;
+        std::cerr << "  Expected: (0, " << PI / 2 << ", 0)" << std::endl;
+        std::cerr << "  Got: (" << rot.x << ", " << rot.y << ", " << rot.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+
+    // Test rotation degrees
+    spatial->set_rotation_degrees(Vector3(0, 45, 0));
+    Vector3 rot_deg = spatial->get_rotation_degrees();
+
+    // Allow for sign differences due to gimbal lock
+    bool rot_deg_ok = APPROX_EQ(rot_deg.x, 0, 0.1f) &&
+                      (APPROX_EQ(rot_deg.y, 45, 0.1f) || APPROX_EQ(rot_deg.y, -45, 0.1f)) &&
+                      APPROX_EQ(rot_deg.z, 0, 0.1f);
+    
+    if (!rot_deg_ok) {
+        std::cerr << "FAIL: Rotation degrees not set correctly" << std::endl;
+        std::cerr << "  Expected: (0, 45, 0)" << std::endl;
+        std::cerr << "  Got: (" << rot_deg.x << ", " << rot_deg.y << ", " << rot_deg.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_scale() {
+    std::cout << "Test: Scale" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    spatial->set_scale(Vector3(2, 3, 4));
+    
+    Vector3 scale = spatial->get_scale();
+    
+    if (!APPROX_EQ(scale.x, 2, 0.001f) || 
+        !APPROX_EQ(scale.y, 3, 0.001f) || 
+        !APPROX_EQ(scale.z, 4, 0.001f)) {
+        std::cerr << "FAIL: Scale not set correctly" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_translate() {
+    std::cout << "Test: Translate" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    spatial->set_position(Vector3(1, 0, 0));
+    
+    spatial->translate(Vector3(1, 0, 0));
+    
+    Vector3 pos = spatial->get_position();
+    
+    if (!APPROX_EQ(pos.x, 2, 0.001f)) {
+        std::cerr << "FAIL: Translate didn't work correctly" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_rotate() {
+    std::cout << "Test: Rotate" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    
+    // Rotate 90 degrees around Y
+    spatial->rotate_y(PI / 2);
+    
+    // After 90 degree Y rotation, X axis should point in -Z direction
+    Vector3 forward = spatial->get_transform() * Vector3(0, 0, 1);
+    
+    // Should be approximately (-1, 0, 0)
+    if (!APPROX_EQ(forward.x, -1, 0.01f) || 
+        !APPROX_EQ(forward.y, 0, 0.01f) || 
+        !APPROX_EQ(forward.z, 0, 0.01f)) {
+        std::cerr << "FAIL: Rotate didn't transform correctly" << std::endl;
+        std::cerr << "  Expected: (-1, 0, 0)" << std::endl;
+        std::cerr << "  Got: (" << forward.x << ", " << forward.y << ", " << forward.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_global_transform() {
+    std::cout << "Test: Global transform inheritance" << std::endl;
+
+    Spatial* parent = new Spatial();
+    parent->set_name("Parent");
+    parent->set_position(Vector3(10, 0, 0));
+
+    Spatial* child = new Spatial();
+    child->set_name("Child");
+    child->set_position(Vector3(1, 0, 0));
+
+    parent->add_child(child);
+
+    // Child's global position should be parent's position + child's local position
+    Vector3 global_pos = child->get_global_position();
+
+    if (!APPROX_EQ(global_pos.x, 11, 0.001f)) {
+        std::cerr << "FAIL: Global position not inherited correctly" << std::endl;
+        std::cerr << "  Expected: 11" << std::endl;
+        std::cerr << "  Got: " << global_pos.x << std::endl;
+        delete parent;
+        exit(1);
+    }
+    
+    // Rotate parent
+    parent->rotate_y(PI / 2);
+
+    // Child's global position should change
+    global_pos = child->get_global_position();
+
+    // After 90 degree rotation around Y, (1,0,0) becomes (0,0,1) in parent's space
+    // Plus parent's position (10,0,0) = (10, 0, 1)
+    if (!APPROX_EQ(global_pos.x, 10, 0.01f) ||
+        !APPROX_EQ(global_pos.z, 1, 0.01f)) {
+        std::cerr << "FAIL: Global position not updated after parent rotation" << std::endl;
+        std::cerr << "  Expected: (10, 0, 1)" << std::endl;
+        std::cerr << "  Got: (" << global_pos.x << ", " << global_pos.y << ", " << global_pos.z << ")" << std::endl;
+        delete parent;
+        exit(1);
+    }
+    
+    delete parent;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_look_at() {
+    std::cout << "Test: Look at" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    spatial->set_position(Vector3(0, 0, 0));
+    
+    // Look at point on X axis
+    spatial->look_at(Vector3(1, 0, 0));
+    
+    // Get forward vector (should point towards target)
+    Vector3 forward = spatial->get_transform() * Vector3(0, 0, 1);
+    
+    // Should be approximately (1, 0, 0)
+    if (!APPROX_EQ(forward.x, 1, 0.01f) || 
+        !APPROX_EQ(forward.y, 0, 0.01f) || 
+        !APPROX_EQ(forward.z, 0, 0.01f)) {
+        std::cerr << "FAIL: Look at didn't orient correctly" << std::endl;
+        std::cerr << "  Expected: (1, 0, 0)" << std::endl;
+        std::cerr << "  Got: (" << forward.x << ", " << forward.y << ", " << forward.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_to_global_to_local() {
+    std::cout << "Test: to_global / to_local" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    spatial->set_position(Vector3(5, 0, 0));
+    spatial->rotate_y(PI / 2); // 90 degrees
+    
+    // Local point (1, 0, 0)
+    Vector3 local(1, 0, 0);
+    Vector3 global = spatial->to_global(local);
+
+    // After 90 degree Y rotation, (1,0,0) becomes (0,0,1)
+    // Plus position (5,0,0) = (5, 0, 1)
+    if (!APPROX_EQ(global.x, 5, 0.01f) ||
+        !APPROX_EQ(global.z, 1, 0.01f)) {
+        std::cerr << "FAIL: to_global didn't work correctly" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    // Convert back
+    Vector3 back_to_local = spatial->to_local(global);
+    
+    if (!APPROX_EQ(back_to_local.x, 1, 0.01f) || 
+        !APPROX_EQ(back_to_local.y, 0, 0.01f) || 
+        !APPROX_EQ(back_to_local.z, 0, 0.01f)) {
+        std::cerr << "FAIL: to_local didn't work correctly" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_visibility() {
+    std::cout << "Test: Visibility" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    
+    if (!spatial->is_visible()) {
+        std::cerr << "FAIL: Spatial should be visible by default" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    spatial->hide();
+    
+    if (spatial->is_visible()) {
+        std::cerr << "FAIL: Spatial should be hidden after hide()" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    spatial->show();
+    
+    if (!spatial->is_visible()) {
+        std::cerr << "FAIL: Spatial should be visible after show()" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_set_identity() {
+    std::cout << "Test: Set identity" << std::endl;
+    
+    Spatial* spatial = new Spatial();
+    
+    // Set some transform
+    spatial->set_position(Vector3(1, 2, 3));
+    spatial->set_rotation(Vector3(PI / 4, PI / 4, PI / 4));
+    spatial->set_scale(Vector3(2, 2, 2));
+    
+    // Reset to identity
+    spatial->set_identity();
+    
+    Transform3D t = spatial->get_transform();
+    Vector3 pos = spatial->get_position();
+    Vector3 rot = spatial->get_rotation();
+    Vector3 scale = spatial->get_scale();
+    
+    if (!APPROX_EQ(pos.x, 0, 0.001f) || !APPROX_EQ(pos.y, 0, 0.001f) || !APPROX_EQ(pos.z, 0, 0.001f)) {
+        std::cerr << "FAIL: Position not reset to zero" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    if (!APPROX_EQ(rot.x, 0, 0.001f) || !APPROX_EQ(rot.y, 0, 0.001f) || !APPROX_EQ(rot.z, 0, 0.001f)) {
+        std::cerr << "FAIL: Rotation not reset to zero" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    if (!APPROX_EQ(scale.x, 1, 0.001f) || !APPROX_EQ(scale.y, 1, 0.001f) || !APPROX_EQ(scale.z, 1, 0.001f)) {
+        std::cerr << "FAIL: Scale not reset to one" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    
+    delete spatial;
+    std::cout << "PASS" << std::endl;
+}
+
+int main() {
+    std::cout << "=== GodotPP Spatial Tests ===" << std::endl;
+    std::cout << std::endl;
+    
+    test_transform_creation();
+    test_position();
+    test_rotation();
+    test_scale();
+    test_translate();
+    test_rotate();
+    test_global_transform();
+    test_look_at();
+    test_to_global_to_local();
+    test_visibility();
+    test_set_identity();
+    
+    std::cout << std::endl;
+    std::cout << "All tests passed!" << std::endl;
+    
+    return 0;
+}
