@@ -1,0 +1,145 @@
+GodotPP — Stage 02 status (2026-11-11)
+=======================================
+
+SUMMARY
+-------
+Everything from Stage 01 is unchanged and still green: the Godot-faithful class
+hierarchy, the replaceable SDL2+OpenGL renderer (GL3/GL2 backends), the window
+layer and the orbit-camera demo. Stage 02 adds three things on top of it:
+
+  1. Three more parametric primitive meshes — CapsuleMesh, CylinderMesh,
+     TorusMesh — generated per-class with Godot 3.6 property names/defaults.
+  2. An LOD node that shows/hides Spatial children by camera distance using
+     cumulative lod_range bands and a hysteresis term (Godot 3.6 behavior).
+  3. A real physics layer: a Godot-named PhysicsServer singleton over Bullet's
+     btDiscreteDynamicsWorld, plus a RigidBody : Spatial node that owns its body.
+     The demo now has an invisible static floor and a row of dynamic boxes that
+     fall, bounce and settle on it.
+
+Reference note: class names/property defaults are taken from the local Godot 3.6
+docs at ~/tmp/godot-3.6-docs (machine is offline). See QWEN.md.
+
+NEW MESHES — src/scene/primitive_mesh.{hpp,cpp}
+-----------------------------------------------
+All follow the existing per-class generation pattern and call _bump_version() on
+every setter so the GPU cache re-uploads when parameters change. Godot 3.6 names:
+
+- CapsuleMesh    mid_height=1.0, radial_segments=64, radius=1.0, rings=8.
+                 Total height = mid_height + 2*radius (the two hemispherical caps).
+- CylinderMesh   bottom_radius=1.0, top_radius=1.0, height=2.0,
+                 radial_segments=64, rings=4. A zero radius on an end suppresses
+                 that cap entirely -> a cone. Wall normals tilt by the slope so a
+                 tapered cylinder shades correctly; caps are radial rim fans with a
+                 wrap triangle (modulo) to avoid out-of-range indices.
+- TorusMesh      inner_radius=0.5, outer_radius=1.0, ring_segments=32, rings=64.
+                 Lies flat in the XZ plane (hole along +Y); tube radius is
+                 (outer-inner)/2.
+
+LOD — include/godotpp/scene/lod.hpp, src/scene/lod.cpp
+------------------------------------------------------
+- LOD : Spatial; Godot properties hysteresis=1.0 and lod_priority=0.
+- The spatial children occupy cumulative distance bands in child order from each
+  child's own Spatial::lod_range (default 10): a first range-2 child shows on
+  [0,2), the next range-5 on [2,7), etc. Non-spatial children are ignored and take
+  no band space. Beyond the sum of all ranges everything is hidden. Exactly one
+  spatial child is visible at any distance (discrete LOD).
+- Hysteresis prevents flicker at a band border: it is added to the threshold only
+  when moving AWAY from the camera, so switching to a coarser level needs
+  distance >= band_end + hysteresis while returning to a finer one uses the nominal
+  edge. The state machine is therefore stateful (not re-evaluated from scratch each
+  frame), which also lets it recover out of the "culled" state when approaching.
+- lod_priority throttles evaluation: >=0 evaluates every processed frame; a
+  negative value updates once per -value frames. get_current_level() returns the
+  index of the spatial child currently shown, or -1 if all are hidden.
+
+PHYSICS — include/godotpp/physics/, src/physics/ (over libbullet-dev)
+---------------------------------------------------------------------
+Public API never leaks Bullet types; only src/physics/physics_server.cpp sees them.
+
+- Shape : Resource  (collision shapes are shareable resources, Godot-style).
+    BoxShape     extents = half-extents, default Vector3(1,1,1) -> a 2x2x2 box.
+                 Full width/height/depth is twice the extents.
+    SphereShape  radius = 1.0.
+    CapsuleShape height = 1.0 (cylindrical middle section), radius = 1.0; total
+                 height = height + 2*radius (same convention as CapsuleMesh).
+- RigidBody : Spatial
+    Mode: MODE_RIGID_BODY=0, MODE_KINEMATIC=1, MODE_STATIC=2 (Godot values/order).
+    mass defaults to 1.0; shape is a Ref<Shape> and may be null (then the body
+    never collides). While in the tree it registers with the PhysicsServer on
+    enter / unregisters on exit. The server rebuilds its Bullet body whenever
+    mode/mass/shape changes, preserving the current position/orientation. Dynamic
+    bodies get their transform driven by the simulation (pulled back to the node
+    each step); kinematic and static bodies take theirs from the node's own
+    set_position()/rotate_* calls — for those modes the node is the source of truth,
+    as in Godot. Kinematic bodies are zero-mass with CF_KINEMATIC_OBJECT set; static
+    bodies are plain zero-mass.
+- PhysicsServer (singleton, get_singleton())
+    Owns a btDiscreteDynamicsWorld built lazily on first advance():
+    DefaultCollisionConfiguration -> CollisionDispatcher -> SequentialImpulse
+    ConstraintSolver + DbvtBroadphase. Gravity defaults to (0,-9.8,0) and is settable.
+    advance(frame_dt) splits the real delta into FIXED 1/60 s steps with an
+    accumulator (clamped to ~5 catch-up steps so a long frame drops time instead of
+    spiraling). Per step it pushes kinematic/static node transforms in, calls
+    stepSimulation(), then pulls dynamic body transforms back out. shutdown() frees
+    the world and all bodies; safe to call repeatedly.
+
+Transform conversion (our math <-> Bullet): our Basis stores the rotation matrix as
+rows (rows[0..2]); this distro's Bullet fills m_el[i] from the i-th triple of the
+9-float ctor and getRow(i) returns m_el[i], so passing the rows straight through
+yields the same matrix. A left-handed (Godot-style) row-stored Basis converts
+correctly; a tumbling body may spin mirrored but stays stable — verified by a test
+that drops a yawed box and checks it keeps its exact orientation after settling.
+
+DEMO CHANGES — demo/main.cpp
+----------------------------
+- Invisible static floor RigidBody (BoxShape extents 15x0.5x15 at y=-0.5) whose top
+  surface matches the visual plane at y=0.
+- The row of 7 HSV boxes is now dynamic: each is a RigidBody parent owning a
+  MeshInstance visual child (standard Godot scene layout), BoxShape extents = size/2,
+  dropped from staggered heights so they land one after another and settle on the floor.
+- Added a parametric-mesh row at z=5: CylinderMesh (orange), CapsuleMesh (green),
+  TorusMesh (purple) resting on the floor; an LOD demo node with a high-detail sphere
+  band [0,12) + low box band [12,...). The spin group and hero sphere are unchanged.
+- Main loop calls PhysicsServer::get_singleton()->advance(dt) after tree.process() so
+  each frame draws just-simulated positions; teardown shuts the server down after the
+  scene is detached (bodies unregister during _exit_tree).
+
+BUILD & TESTS
+-------------
+    cmake -S . -B build && cmake --build build -j
+    cd build && ctest --output-on-failure   # 6 suites: Node/Spatial/Mesh/Camera/Renderer/Physics
+    DISPLAY=:0 ./build/godotpp_demo         # live render on the X display
+
+CMake links Bullet manually (libbullet-dev ships no CMake config file):
+-lBulletDynamics -lBulletCollision -lLinearMath, with /usr/include/bullet added to the
+include path because Bullet's own headers use relative includes ("LinearMath/...").
+physics_server.cpp pulls in everything through the umbrella header
+<bullet/btBulletDynamicsCommon.h> and is the only file that sees Bullet types.
+
+Verified on this machine (2026-11): clean build, ctest 6/6 green including the new
+TestPhysics suite (Godot shape/RigidBody defaults, static + kinematic bodies ignore
+gravity, a sphere falls and settles at its rest height with no drift, a yawed box keeps
+its orientation after settling, and switching a body from static to dynamic rebuilds it).
+The demo runs a stable loop on "4.6 (Core Profile) Mesa 22.3.6" / backend opengl3; the
+row of boxes falls and settles on the floor, and a synthesized ESC keypress quits cleanly
+(exit code 0).
+
+BACKEND QUIRK — Bullet on this machine (Debian libbullet-dev 3.24+dfsg)
+------------------------------------------------------------------------
+- All Bullet classes are declared in the GLOBAL namespace here: there is NO
+  "namespace bt { ... }" wrapper anywhere in /usr/include/bullet. Forward-declare and
+  use btRigidBody, btDiscreteDynamicsWorld, etc. UNQUALIFIED. Writing "bt::X" silently
+  creates a brand-new distinct type -> "cannot convert btX* to bt::X*" errors that look
+  like cascades but are real. (Cost three failed build cycles to diagnose.)
+- btTransform::setRotation(btMatrix3x3) does NOT exist in this version; construct via
+  btTransform(const btMatrix3x3&, const btVector3&).
+- m_el[i] IS row i (getRow(i) returns a reference to it), so the "row major" ctor takes
+  rotation-matrix rows straight through.
+- Kinematic bodies must be zero-mass and get CF_KINEMATIC_OBJECT via setCollisionFlags;
+  btRigidBody owns (and deletes) the collision shape passed to its constructor.
+
+NOT YET (candidates for Stage 03)
+---------------------------------
+- Physics joints/constraints, raycasts/shapes queries, kinematic character controller.
+- Textures / image loading and a real lighting pipeline (per-object lights).
+- Scene serialization, animation; wiring RigidBody to Node::_physics_process if needed.

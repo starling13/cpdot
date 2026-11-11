@@ -1,0 +1,88 @@
+#ifndef GODOTPP_PHYSICS_SERVER_HPP
+#define GODOTPP_PHYSICS_SERVER_HPP
+
+#include "godotpp/core/math.hpp"
+
+#include <list>
+
+// Forward declarations so this header stays free of Bullet includes (the public
+// server API never leaks full backend types). This system's libbullet-dev
+// declares its classes in the global namespace, so these must be too.
+class btCollisionConfiguration;
+class btDbvtBroadphase;
+class btCollisionDispatcher;
+class btSequentialImpulseConstraintSolver;
+class btDiscreteDynamicsWorld;
+
+namespace godot {
+
+class RigidBody;
+
+// PhysicsServer - the physics backend singleton (Godot 3.x: servers/physics_server.h).
+//
+// Owns a Bullet btDiscreteDynamicsWorld. RigidBody nodes register when they enter
+// the tree and unregister when they leave it; while registered, the server keeps
+// each node's Bullet body in sync with its mode/mass/shape properties (a changed
+// property rebuilds the body on the next advance(), preserving its position).
+//
+// Call advance() once per frame with the real delta time: internally the world is
+// stepped in fixed 1/60 s increments (accumulator), so results don't depend on the
+// frame rate. Dynamic bodies are written back to their nodes after each step; for
+// kinematic and static bodies the node's transform is copied into the body instead,
+// matching Godot's behavior for those modes.
+class PhysicsServer {
+public:
+    static PhysicsServer* get_singleton();
+
+    ~PhysicsServer();
+
+    PhysicsServer(const PhysicsServer&) = delete;
+    PhysicsServer& operator=(const PhysicsServer&) = delete;
+
+    // Advance the simulation by p_frame_dt seconds (clamped so a long frame can't
+    // trigger an unbounded catch-up). A non-positive delta does nothing.
+    void advance(float p_frame_dt);
+
+    // Gravity applied to dynamic bodies (Godot's standard gravity, m/s^2).
+    void set_gravity(const Vector3& p_gravity);
+    const Vector3& get_gravity() const { return gravity; }
+
+    float get_fixed_step() const { return FIXED_STEP_DT; }
+
+    // Release the Bullet world and all its bodies. Safe to call repeatedly; the
+    // server is unusable afterwards (re-advance recreates an empty world).
+    void shutdown();
+
+    // RigidBody lifecycle hooks - called by RigidBody::_enter_tree/_exit_tree, not part of the app-facing API.
+    void register_body(RigidBody* p_node);
+    void unregister_body(RigidBody* p_node);
+
+private:
+    PhysicsServer();
+
+    struct BodyState; // defined in the .cpp so Bullet types stay private
+    void ensure_world(); // creates the Bullet world on first use (lazy init)
+
+    // Per-body backend helpers, defined in the .cpp where Bullet is visible.
+    static void free_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world);
+    static void create_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world);
+    static void sync_node_to_body(BodyState& p_s);
+    static void sync_body_to_node(BodyState& p_s);
+
+    static constexpr float FIXED_STEP_DT = 1.0f / 60.0f;
+    static constexpr int MAX_STEPS_PER_FRAME = 5; // clamp catch-up to ~83 ms of simulation
+
+    Vector3 gravity{0.0f, -9.8f, 0.0f};
+    float accumulator{0.0f};
+    std::list<BodyState> bodies;
+
+    btCollisionConfiguration* collision_config{nullptr};
+    btDbvtBroadphase* broadphase{nullptr}; // passed to the world by pointer, owned here
+    btCollisionDispatcher* dispatcher{nullptr};
+    btSequentialImpulseConstraintSolver* solver{nullptr};
+    btDiscreteDynamicsWorld* world{nullptr};
+};
+
+} // namespace godot
+
+#endif // GODOTPP_PHYSICS_SERVER_HPP

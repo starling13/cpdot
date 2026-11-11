@@ -16,6 +16,9 @@
 #include "godotpp/scene/primitive_mesh.hpp"
 #include "godotpp/scene/mesh_instance.hpp"
 #include "godotpp/scene/lod.hpp"
+#include "godotpp/physics/rigid_body.hpp"
+#include "godotpp/physics/shape.hpp"
+#include "godotpp/physics/physics_server.hpp"
 
 using namespace godot;
 
@@ -58,16 +61,44 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     MeshInstance* floor = make_mesh_instance("Floor", floor_mesh, Color(0.45f, 0.52f, 0.45f, 1.0f));
     p_root->add_child(floor);
 
-    // A row of colored boxes with varying heights
+    // Physics floor: an invisible static body whose top surface matches the visual
+    // plane at y = 0 (Godot-style: the collider lives on its own RigidBody node).
+    RigidBody* physics_floor = new RigidBody();
+    physics_floor->set_name("PhysicsFloor");
+    physics_floor->set_mode(RigidBody::MODE_STATIC);
+    Ref<BoxShape> floor_shape(new BoxShape());
+    floor_shape->set_extents(Vector3(15.0f, 0.5f, 15.0f)); // full size 30 x 1 x 30
+    physics_floor->set_shape(floor_shape);
+    physics_floor->set_position(Vector3(0.0f, -0.5f, 0.0f));
+    p_root->add_child(physics_floor);
+
+    // A row of colored boxes with varying heights - each one is a dynamic rigid
+    // body (the RigidBody node) owning a MeshInstance visual child, the standard
+    // Godot scene layout for physics objects. They drop from staggered heights and
+    // settle on the physics floor.
     for (int i = -3; i <= 3; ++i) {
         float t = (static_cast<float>(i + 3) / 6.0f);
         Ref<BoxMesh> box_mesh(new BoxMesh());
         box_mesh->set_size(Vector3(1.0f, 0.5f + 2.0f * std::sin(t * PI), 1.0f));
 
-        MeshInstance* box = make_mesh_instance("Box" + String::num_int64(i), box_mesh,
-                                               Color::from_hsv(i * 72.0f, 0.55f, 0.9f));
-        // Rest the box on the floor: center at half its height
-        box->set_position(Vector3(static_cast<float>(i) * 1.6f, box_mesh->get_size().y * 0.5f, -4.0f));
+        RigidBody* box = new RigidBody();
+        box->set_name("Box" + String::num_int64(i));
+        box->set_mode(RigidBody::MODE_RIGID_BODY);
+        box->set_mass(1.0f);
+
+        // BoxShape.extents are half extents (Godot convention)
+        Vector3 size = box_mesh->get_size();
+        Ref<BoxShape> body_shape(new BoxShape());
+        body_shape->set_extents(Vector3(size.x * 0.5f, size.y * 0.5f, size.z * 0.5f));
+        box->set_shape(body_shape);
+
+        MeshInstance* visual = make_mesh_instance("Visual", box_mesh, Color::from_hsv(i * 72.0f, 0.55f, 0.9f));
+        box->add_child(visual); // at the local origin - it follows the body
+
+        // Staggered drop heights so the boxes land one after another
+        int dist_from_center = i < 0 ? -i : i;
+        float drop_y = size.y * 0.5f + 2.5f + dist_from_center * 0.7f;
+        box->set_position(Vector3(static_cast<float>(i) * 1.6f, drop_y, -4.0f));
         p_root->add_child(box);
     }
 
@@ -226,6 +257,10 @@ int main() {
 
         tree.process(dt);
 
+        // Physics: fixed 1/60 s steps with an accumulator inside the server.
+        // Runs before rendering so a frame draws the just-simulated positions.
+        PhysicsServer::get_singleton()->advance(dt);
+
         if (input.width > 0 && input.height > 0) {
             root_viewport->update_viewport_size(input.width, input.height);
         }
@@ -240,8 +275,10 @@ int main() {
         }
     }
 
-    tree.set_root(nullptr); // detach before the stack SceneTree is torn down
+    tree.set_root(nullptr); // detach: RigidBody::_exit_tree unregisters every body from the server
     delete root_viewport;   // frees the whole scene subtree + releases mesh/material refs
+
+    PhysicsServer::get_singleton()->shutdown(); // release the Bullet world (bodies are already gone)
 
     window.destroy();
     std::cout << "Bye." << std::endl;

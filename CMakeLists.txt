@@ -11,8 +11,14 @@ find_package(OpenGL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 
+# Bullet physics backend (libbullet-dev ships no CMake config file, so link the
+# library names directly: Dynamics pulls in Collision + LinearMath). Bullet's own
+# headers use relative includes ("LinearMath/..."), hence the include path.
+set(BULLET_LIBRARIES BulletDynamics BulletCollision LinearMath)
+
 # Include directories
 include_directories(${CMAKE_SOURCE_DIR}/include)
+include_directories(/usr/include/bullet)
 include_directories(${OPENGL_INCLUDE_DIR})
 include_directories(${SDL2_INCLUDE_DIRS})
 
@@ -31,6 +37,8 @@ set(LIB_SOURCES
     src/scene/mesh_instance.cpp
     src/scene/lod.cpp
     src/scene/viewport.cpp
+    src/physics/rigid_body.cpp
+    src/physics/physics_server.cpp
     src/render/renderer.cpp
     src/render/gl_renderer_base.cpp
     src/render/gl2_renderer.cpp
@@ -40,15 +48,15 @@ set(LIB_SOURCES
 
 # Create static library
 add_library(godotpp_static STATIC ${LIB_SOURCES})
-target_link_libraries(godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
 # Create shared library
 add_library(godotpp SHARED ${LIB_SOURCES})
-target_link_libraries(godotpp ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
 # Demo application (interactive 3D scene; needs SDL2 + OpenGL at link time)
 add_executable(godotpp_demo demo/main.cpp)
-target_link_libraries(godotpp_demo godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+target_link_libraries(godotpp_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
 # Enable testing
 enable_testing()
@@ -71,3 +79,7 @@ add_test(NAME TestCamera COMMAND test_camera)
 add_executable(test_renderer tests/test_renderer.cpp)
 target_link_libraries(test_renderer godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME TestRenderer COMMAND test_renderer)
+
+add_executable(test_physics tests/test_physics.cpp)
+target_link_libraries(test_physics godotpp_static ${BULLET_LIBRARIES})
+add_test(NAME TestPhysics COMMAND test_physics)
