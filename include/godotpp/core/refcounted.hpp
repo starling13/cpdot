@@ -1,26 +1,32 @@
 #ifndef GODOTPP_REFCOUNTED_HPP
 #define GODOTPP_REFCOUNTED_HPP
 
-#include "godotpp/containers/string.hpp"
-#include <atomic>
-#include <memory>
+#include "godotpp/core/object.hpp"
+#include <type_traits>
 
 namespace godot {
 
-// Reference-counted base class
-class RefCounted {
-protected:
-    ::std::atomic<int> refcount{0};
-    bool weak_ref_counted{false};
-
+// RefCounted - objects whose lifetime is managed by reference counting
+// (Godot: core/ref_counted.h). Inherits the refcount machinery from Object;
+// enabling it here is what makes unref() delete the instance at zero.
+class RefCounted : public Object {
 public:
-    RefCounted() = default;
-    virtual ~RefCounted() = default;
+    RefCounted() {
+        reference_counting_enabled = true;
+    }
 
-    // Get class name (for type identification)
-    virtual String get_class_name() const { return "RefCounted"; }
+    ~RefCounted() override = default;
 
-    // Prevent copying
+    String get_class_name() const override { return "RefCounted"; }
+
+    // Weak ref tracking (Godot's weakref support, simplified)
+    void set_weak_ref_counted(bool p_enable) {
+        weak_ref_counted = p_enable;
+    }
+
+    bool is_weak_ref_counted() const { return weak_ref_counted; }
+
+protected:
     RefCounted(const RefCounted&) = delete;
     RefCounted& operator=(const RefCounted&) = delete;
 
@@ -28,29 +34,8 @@ public:
     RefCounted(RefCounted&&) = default;
     RefCounted& operator=(RefCounted&&) = default;
 
-    // Reference counting
-    void ref() {
-        refcount.fetch_add(1, ::std::memory_order_relaxed);
-    }
-
-    void unref() {
-        int count = refcount.fetch_sub(1, ::std::memory_order_acq_rel);
-        if (count == 1) {
-            delete this;
-        }
-    }
-
-    int get_reference_count() const {
-        return refcount.load(::std::memory_order_relaxed);
-    }
-
-    void set_weak_ref_counted(bool p_enable) {
-        weak_ref_counted = p_enable;
-    }
-
-    bool is_weak_ref_counted() const {
-        return weak_ref_counted;
-    }
+private:
+    bool weak_ref_counted{false};
 };
 
 // Smart pointer for reference-counted objects (Godot's Ref<T>)
@@ -65,6 +50,13 @@ public:
 
     // Copy constructor
     Ref(const Ref& other) : _ptr(other._ptr) {
+        if (_ptr) _ptr->ref();
+    }
+
+    // Converting constructor (Godot's Ref<T> accepts derived types, e.g. Ref<BoxMesh> -> Ref<Mesh>)
+    template <typename U, typename = typename ::std::enable_if<
+                  ::std::is_convertible<U*, T*>::value>::type>
+    Ref(const Ref<U>& other) : _ptr(other.get_ptr()) {
         if (_ptr) _ptr->ref();
     }
 
@@ -95,6 +87,17 @@ public:
         return *this;
     }
 
+    // Converting assignment (Ref<BoxMesh> -> Ref<Mesh>, etc.)
+    template <typename U, typename = typename ::std::enable_if<
+                  ::std::is_convertible<U*, T*>::value>::type>
+    Ref& operator=(const Ref<U>& other) {
+        T* old_ptr = _ptr;
+        _ptr = other.get_ptr();
+        if (_ptr) _ptr->ref();
+        if (old_ptr) old_ptr->unref();
+        return *this;
+    }
+
     // Assignment from raw pointer
     Ref& operator=(T* p_ptr) {
         T* old_ptr = _ptr;
@@ -119,6 +122,9 @@ public:
     bool operator!=(const Ref& other) const { return _ptr != other._ptr; }
     bool operator==(T* p_ptr) const { return _ptr == p_ptr; }
     bool operator!=(T* p_ptr) const { return _ptr != p_ptr; }
+
+    bool is_null() const { return _ptr == nullptr; }
+
     explicit operator bool() const { return _ptr != nullptr; }
 
     // Reset

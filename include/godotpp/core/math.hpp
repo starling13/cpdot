@@ -540,6 +540,105 @@ public:
     Vector3 get_euler() const { return basis.get_euler(); }
 };
 
+// Matrix - 4x4 matrix, row-major storage (Godot: core/matrix44.h)
+class Matrix {
+public:
+    // Element access (row r, column c), rows and columns in [0, 3]
+    float operator()(int p_row, int p_col) const { return m[p_row * 4 + p_col]; }
+    void set(int p_row, int p_col, float p_value) { m[p_row * 4 + p_col] = p_value; }
+
+    // Constructors
+    Matrix() { set_identity(); }
+
+    void set_identity() {
+        for (int i = 0; i < 16; ++i) m[i] = 0.0f;
+        m[0] = m[5] = m[10] = m[15] = 1.0f;
+    }
+
+    static Matrix identity() { return Matrix(); }
+
+    // Arithmetic
+    Matrix operator*(const Matrix& p_other) const {
+        Matrix result;
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                float sum = 0.0f;
+                for (int k = 0; k < 4; ++k) {
+                    sum += m[r * 4 + k] * p_other.m[k * 4 + c];
+                }
+                result.set(r, c, sum);
+            }
+        }
+        return result;
+    }
+
+    // Transform a point (w = 1) by this affine matrix
+    Vector3 xform(const Vector3& p_point) const {
+        return Vector3(
+            m[0] * p_point.x + m[1] * p_point.y + m[2] * p_point.z + m[3],
+            m[4] * p_point.x + m[5] * p_point.y + m[6] * p_point.z + m[7],
+            m[8] * p_point.x + m[9] * p_point.y + m[10] * p_point.z + m[11]);
+    }
+
+    // Build from a Transform3D (basis + origin)
+    static Matrix from_transform(const Transform3D& p_t) {
+        Matrix result;
+        for (int r = 0; r < 3; ++r) {
+            const Vector3& row = p_t.basis.rows[r];
+            result.set(r, 0, row.x);
+            result.set(r, 1, row.y);
+            result.set(r, 2, row.z);
+        }
+        result.set(0, 3, p_t.origin.x);
+        result.set(1, 3, p_t.origin.y);
+        result.set(2, 3, p_t.origin.z);
+        return result;
+    }
+
+    // Perspective projection (Godot's Camera perspective mode).
+    // fovy in radians, vertical field of view.
+    static Matrix perspective(float p_fovy_rad, float p_aspect, float p_near, float p_far) {
+        Matrix result;
+        for (int i = 0; i < 16; ++i) result.m[i] = 0.0f;
+
+        float f = 1.0f / std::tan(p_fovy_rad * 0.5f);
+        result.set(0, 0, f / p_aspect);
+        result.set(1, 1, f);
+        result.set(2, 2, (p_far + p_near) / (p_near - p_far));
+        result.set(2, 3, (2.0f * p_far * p_near) / (p_near - p_far));
+        result.set(3, 2, -1.0f); // w_clip = -z
+        return result;
+    }
+
+    // Orthographic projection (Godot's Camera ortho mode).
+    // p_size is the vertical extent of the visible area at z = -near.
+    static Matrix ortho(float p_size, float p_aspect, float p_near, float p_far) {
+        Matrix result;
+        for (int i = 0; i < 16; ++i) result.m[i] = 0.0f;
+
+        float half_h = p_size * 0.5f;
+        float half_w = half_h * p_aspect;
+        result.set(0, 0, 1.0f / half_w);
+        result.set(1, 1, 1.0f / half_h);
+        result.set(2, 2, -2.0f / (p_far - p_near));
+        result.set(2, 3, -(p_far + p_near) / (p_far - p_near));
+        result.set(3, 3, 1.0f); // w stays 1 for orthographic projection
+        return result;
+    }
+
+    // Write in OpenGL's column-major layout for glMatrix4fv (transpose = false)
+    void fill_gl_column_major(float p_out[16]) const {
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                p_out[c * 4 + r] = m[r * 4 + c];
+            }
+        }
+    }
+
+private:
+    float m[16]; // row-major: element (r, c) at m[r*4+c]
+};
+
 } // namespace godot
 
 #endif // GODOTPP_MATH_HPP

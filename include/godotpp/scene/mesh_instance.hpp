@@ -3,10 +3,11 @@
 
 #include "godotpp/scene/spatial.hpp"
 #include "godotpp/scene/mesh.hpp"
+#include "godotpp/scene/material.hpp"
 
 namespace godot {
 
-// MeshInstance - displays a mesh in 3D space
+// MeshInstance - displays a mesh in 3D space (Godot: scene/3d/mesh_instance.h)
 class MeshInstance : public Spatial {
 public:
     MeshInstance();
@@ -14,9 +15,14 @@ public:
 
     String get_class_name() const override { return "MeshInstance"; }
 
-    // Mesh management
-    void set_mesh(Mesh* p_mesh);
-    Mesh* get_mesh() const { return mesh; }
+    // Mesh management - holds a reference, Godot-style (Ref<Mesh>)
+    void set_mesh(const Ref<Mesh>& p_mesh);
+    Ref<Mesh> get_mesh() const { return mesh; }
+
+    // Surface material override (Godot's 'surface_material_override',
+    // simplified to a single slot)
+    void set_surface_material(const Ref<Material>& p_material);
+    Ref<Material> get_surface_material() const { return surface_material_override; }
 
     // Casting (for future physics integration)
     enum CastingMode {
@@ -32,7 +38,8 @@ public:
     bool has_receive_shadow() const { return receive_shadow; }
 
 private:
-    Mesh* mesh{nullptr};
+    Ref<Mesh> mesh;
+    Ref<Material> surface_material_override;
     CastingMode cast_shadow{CASTING_SHADOWS_OMNI};
     bool receive_shadow{true};
 };

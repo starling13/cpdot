@@ -2,11 +2,15 @@
 
 namespace godot {
 
-MeshInstance::MeshInstance() : mesh(nullptr) {
+MeshInstance::MeshInstance() : mesh(nullptr), surface_material_override(nullptr) {
 }
 
-void MeshInstance::set_mesh(Mesh* p_mesh) {
+void MeshInstance::set_mesh(const Ref<Mesh>& p_mesh) {
     mesh = p_mesh;
+}
+
+void MeshInstance::set_surface_material(const Ref<Material>& p_material) {
+    surface_material_override = p_material;
 }
 
 void MeshInstance::set_cast_shadow(CastingMode p_mode) {

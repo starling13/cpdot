@@ -152,9 +152,15 @@ private:
     void _update_path();
 };
 
-// SceneTree - manages the active scene
-class SceneTree : public RefCounted {
+// SceneTree - manages the active scene (Godot: scene/main/scene_tree.h).
+// Like in Godot it is not a resource; the application owns the instance.
+class SceneTree : public Object {
 public:
+    SceneTree();
+    ~SceneTree() override;
+
+    String get_class_name() const override { return "SceneTree"; }
+
     static SceneTree* get_singleton();
     
     void set_root(Node* p_root);
@@ -169,8 +175,11 @@ public:
     // Find nodes in tree
     Node* get_node(const NodePath& p_path) const;
     List<Node*> get_nodes_in_group(const String& p_group) const;
-    
-    // Process queued frees
+
+    // Queue a node for deferred deletion (called by Node::queue_free())
+    void queue_node_for_free(Node* p_node);
+
+    // Process queued frees at the end of frame
     void _process_queued_frees();
 
 private:
@@ -179,9 +188,6 @@ private:
     Node* root{nullptr};
     bool paused{false};
     List<Node*> queued_for_free;
-    
-    SceneTree() = default;
-    ~SceneTree() = default;
 };
 
 } // namespace godot

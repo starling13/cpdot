@@ -1,0 +1,85 @@
+GodotPP — Stage 01 status (2026-11-11)
+=======================================
+
+SUMMARY
+-------
+C++11 micro-engine with a Godot-faithful class hierarchy and a real, working
+renderer on SDL2 + OpenGL. The renderer is a replaceable component: an
+abstract interface plus two backends (OpenGL 3.x and legacy 2.x), selected at
+runtime from the GL context version negotiated through SDL. No X11 code —
+the window/context layer goes entirely through SDL2 as designed.
+
+CLASS HIERARCHY (Godot-faithful)
+--------------------------------
+    Object                      refcount machinery, class name
+      RefCounted                reference-counted base
+        Resource                named resource
+          Mesh                  vertex/normal/index arrays + version counter
+            BoxMesh             6 flat-shaded faces
+            SphereMesh          UV sphere (radius, phi/theta segments)
+            PlaneMesh           XZ-plane quad grid, +Y normals; Godot-style default is a single quad
+          Material              color property
+    Node                        tree-owned: parent/children, name, transform
+      Spatial                   Transform3D = Basis + origin
+        MeshInstance            Ref<Mesh> + Ref<Material>, rendered via Renderer
+        Camera                  fov / aspect / near / far -> view-projection
+
+    Ref<T>                      smart reference (T* get_ptr(), operator->/*, is_null)
+    math.hpp                    Vector2/3, Color, Basis, Transform3D, Matrix 4x4 with
+                                perspective()/ortho() and column-major GL fill
+
+RENDERER (replaceable component) — include/godotpp/render/, src/render/
+------------------------------------------------------------------------
+- Renderer: abstract interface; static factory create(gl_major, gl_minor).
+    major >= 3 -> GL3Renderer (#version 150 for >=3.2, else #version 130)
+    otherwise  -> GL2Renderer (legacy GLSL 120)
+- Shared base GLRenderer: per-mesh GPU cache — VBO+IBO keyed by mesh pointer
+  plus a version counter, re-uploaded when the mesh data changes. Interleaved
+  float layout position(3)+normal(3); fixed attribute locations (0 = position,
+  1 = normal via glBindAttribLocation before link). Uniforms: u_model,
+  u_view_proj, u_color.
+- Shading: one hardcoded directional light + ambient term in the fragment shader.
+
+WINDOW LAYER — SDL2 only
+------------------------
+- SDLWindow (sdl_window.hpp/.cpp): creates window + GL context through SDL;
+  requests a modern context first (3.2 minimum, no profile mask) and falls
+  back to any legacy context. Reports the negotiated version/renderer strings
+  so the caller picks the matching renderer backend. poll_events() returns
+  quit / window-resize / mouse-delta / ESC state; swap_buffers() is
+  SDL_GL_SwapWindow.
+
+DEMO — demo/main.cpp (target: godotpp_demo)
+-------------------------------------------
+- Floor: PlaneMesh 30x30, greenish.
+- Row of 7 HSV-colored boxes at z = -4.
+- Rotating spin group (~0.4 rad/s) with 3 satellite spheres.
+- Hero sphere r=1.4 (phi 32 / theta 16), HSV(200, 0.5, 0.95), at (0, 1.4, 0).
+- Orbit camera: drag mouse to orbit (pitch clamped), target (0, 1.5, 0),
+  distance 16, fov 70. ESC or window close quits.
+
+BUILD & TESTS
+-------------
+    cmake -S . -B build && cmake --build build -j
+    cd build && ctest --output-on-failure   # 5 suites: Node/Spatial/Mesh/Camera/Renderer
+    DISPLAY=:0 ./build/godotpp_demo         # live render on the X display
+
+Verified on this machine (2026-11): clean build, ctest 5/5 green. Demo runs a
+stable loop with GL context "4.6 (Core Profile) Mesa 22.3.6" and backend
+opengl3; a synthesized ESC keypress quits cleanly (exit code 0).
+
+DRIVER QUIRKS / WORKAROUNDS (this machine: Mesa iris 22.x, Intel RKL GT1)
+-------------------------------------------------------------------------
+- Any glDrawElements segfaults inside the driver when a user-created VAO is
+  current AND the global GL_ARRAY_BUFFER/GL_ELEMENT_ARRAY_BUFFER bindings are
+  NULL — even with count = 0. Workaround in GL3Renderer::bind_buffer(): bind
+  the same ARRAY/ELEMENT buffers globally at draw time (spec-legal, idempotent).
+- SDL_DestroyWindow already destroys the window's GL context in this SDL build;
+  calling SDL_GL_DeleteContext first double-frees it -> X error + exit(1) at
+  teardown. Teardown is DestroyWindow only (+ QuitSubSystem when we own init).
+
+NOT YET (candidates for Stage 02)
+---------------------------------
+- Textures / image loading, per-object lights and a real lighting pipeline.
+- The GL2 backend compiles but is exercised only when the context negotiates <3.0.
+- Scene serialization, animation, physics.

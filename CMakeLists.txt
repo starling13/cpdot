@@ -5,29 +5,36 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Find SDL2
+# Find OpenGL and SDL2 (via pkg-config). The window layer (render/sdl_window)
+# creates the window + GL context through SDL; renderers only use raw GL on it.
+find_package(OpenGL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 
-# Find OpenGL
-find_package(OpenGL REQUIRED)
-
 # Include directories
 include_directories(${CMAKE_SOURCE_DIR}/include)
-include_directories(${SDL2_INCLUDE_DIRS})
 include_directories(${OPENGL_INCLUDE_DIR})
+include_directories(${SDL2_INCLUDE_DIRS})
 
 # Library sources
 set(LIB_SOURCES
     src/core/math.cpp
     src/core/error.cpp
     src/core/object.cpp
+    src/core/color.cpp
     src/containers/variant.cpp
     src/scene/node.cpp
     src/scene/spatial.cpp
+    src/scene/camera.cpp
     src/scene/mesh.cpp
     src/scene/primitive_mesh.cpp
     src/scene/mesh_instance.cpp
+    src/scene/viewport.cpp
+    src/render/renderer.cpp
+    src/render/gl_renderer_base.cpp
+    src/render/gl2_renderer.cpp
+    src/render/gl3_renderer.cpp
+    src/render/sdl_window.cpp
 )
 
 # Create static library
@@ -38,9 +45,9 @@ target_link_libraries(godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 add_library(godotpp SHARED ${LIB_SOURCES})
 target_link_libraries(godotpp ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
-# Test application
+# Demo application (interactive 3D scene; needs SDL2 + OpenGL at link time)
 add_executable(godotpp_demo demo/main.cpp)
-target_link_libraries(godotpp_demo godotpp_static)
+target_link_libraries(godotpp_demo godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
 # Enable testing
 enable_testing()
@@ -55,3 +62,11 @@ add_test(NAME TestSpatial COMMAND test_spatial)
 add_executable(test_mesh tests/test_mesh.cpp)
 target_link_libraries(test_mesh godotpp_static)
 add_test(NAME TestMesh COMMAND test_mesh)
+
+add_executable(test_camera tests/test_camera.cpp)
+target_link_libraries(test_camera godotpp_static)
+add_test(NAME TestCamera COMMAND test_camera)
+
+add_executable(test_renderer tests/test_renderer.cpp)
+target_link_libraries(test_renderer godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME TestRenderer COMMAND test_renderer)

@@ -27,9 +27,9 @@ public:
     size_t get_index_count() const override;
 
     // Access vertex data
-    const std::vector<Vector3>& get_vertices() const { return vertices; }
-    const std::vector<Vector3>& get_normals() const { return normals; }
-    const std::vector<int>& get_indices() const { return indices; }
+    const std::vector<Vector3>& get_vertices() const override { return vertices; }
+    const std::vector<Vector3>& get_normals() const override { return normals; }
+    const std::vector<int>& get_indices() const override { return indices; }
 
 private:
     Vector3 size{1.0f, 1.0f, 1.0f};
@@ -71,9 +71,9 @@ public:
     size_t get_index_count() const override;
 
     // Access vertex data
-    const std::vector<Vector3>& get_vertices() const { return vertices; }
-    const std::vector<Vector3>& get_normals() const { return normals; }
-    const std::vector<int>& get_indices() const { return indices; }
+    const std::vector<Vector3>& get_vertices() const override { return vertices; }
+    const std::vector<Vector3>& get_normals() const override { return normals; }
+    const std::vector<int>& get_indices() const override { return indices; }
 
 private:
     float radius{1.0f};
@@ -110,9 +110,9 @@ public:
     size_t get_index_count() const override;
 
     // Access vertex data
-    const std::vector<Vector3>& get_vertices() const { return vertices; }
-    const std::vector<Vector3>& get_normals() const { return normals; }
-    const std::vector<int>& get_indices() const { return indices; }
+    const std::vector<Vector3>& get_vertices() const override { return vertices; }
+    const std::vector<Vector3>& get_normals() const override { return normals; }
+    const std::vector<int>& get_indices() const override { return indices; }
 
 private:
     Vector2 size{1.0f, 1.0f};

@@ -96,6 +96,8 @@ void BoxMesh::_generate_mesh() {
         indices.push_back(base_idx + 3);
         base_idx += 4;
     }
+
+    _bump_version();
 }
 
 // ============================================================================
@@ -174,6 +176,8 @@ void SphereMesh::_generate_mesh() {
             indices.push_back(second + 1);
         }
     }
+
+    _bump_version();
 }
 
 // ============================================================================
@@ -242,6 +246,8 @@ void PlaneMesh::_generate_mesh() {
             indices.push_back(second + 1);
         }
     }
+
+    _bump_version();
 }
 
 } // namespace godot

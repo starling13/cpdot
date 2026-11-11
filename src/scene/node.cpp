@@ -235,10 +235,10 @@ void Node::set_pause_mode(ProcessMode p_mode) {
 }
 
 void Node::queue_free() {
-    if (tree) {
+    if (tree && !queued_for_free) {
         queued_for_free = true;
-        tree->_process_queued_frees(); // Will be processed at end of frame
-    } else {
+        tree->queue_node_for_free(this); // Processed at end of frame
+    } else if (!tree) {
         // No tree, delete immediately
         delete this;
     }
@@ -330,11 +330,21 @@ void Node::_update_path() {
 // SceneTree implementation
 SceneTree* SceneTree::singleton = nullptr;
 
+SceneTree::SceneTree() {
+}
+
 SceneTree* SceneTree::get_singleton() {
     if (!singleton) {
         singleton = new SceneTree();
     }
     return singleton;
+}
+
+SceneTree::~SceneTree() {
+    _process_queued_frees();
+    if (root) {
+        delete root; // Node's destructor frees the whole subtree
+    }
 }
 
 void SceneTree::set_root(Node* p_root) {
@@ -427,10 +437,21 @@ List<Node*> SceneTree::get_nodes_in_group(const String& p_group) const {
     return result;
 }
 
+void SceneTree::queue_node_for_free(Node* p_node) {
+    // Callers (Node::queue_free) guarantee the node is not already queued
+    if (p_node) {
+        queued_for_free.push_back(p_node);
+    }
+}
+
 void SceneTree::_process_queued_frees() {
     while (!queued_for_free.is_empty()) {
         Node* node = queued_for_free.front();
         queued_for_free.pop_front();
+        // Unlink from parent first so no dangling pointer survives the delete
+        if (node->parent) {
+            node->parent->_remove_child(node);
+        }
         delete node;
     }
 }

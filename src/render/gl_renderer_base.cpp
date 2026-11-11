@@ -1,0 +1,199 @@
+#include "godotpp/render/gl_renderer_base.hpp"
+#include <iostream>
+
+namespace godot {
+
+GLuint GLRenderer::compile_shader(GLenum p_type, const char* p_source) {
+    GLuint shader = glCreateShader(p_type);
+    if (!shader) return 0;
+
+    glShaderSource(shader, 1, &p_source, nullptr);
+    glCompileShader(shader);
+
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (compiled != GL_TRUE) {
+        char log[2048];
+        GLsizei len = 0;
+        glGetShaderInfoLog(shader, sizeof(log), &len, log);
+        std::cerr << "[renderer] shader compile failed: " << log << std::endl;
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+Error GLRenderer::initialize() {
+    if (initialized) return OK;
+
+    GLuint vs = compile_shader(GL_VERTEX_SHADER, get_vertex_shader_source());
+    GLuint fs = compile_shader(GL_FRAGMENT_SHADER, get_fragment_shader_source());
+    if (!vs || !fs) {
+        if (vs) glDeleteShader(vs);
+        if (fs) glDeleteShader(fs);
+        return ERR_COMPILATION_FAILED;
+    }
+
+    program = glCreateProgram();
+    glAttachShader(program, vs);
+    glAttachShader(program, fs);
+
+    // Fixed attribute locations so both backends share the pointer setup code
+    glBindAttribLocation(program, 0, "a_position");
+    glBindAttribLocation(program, 1, "a_normal");
+
+    glLinkProgram(program);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (linked != GL_TRUE) {
+        char log[2048];
+        GLsizei len = 0;
+        glGetProgramInfoLog(program, sizeof(log), &len, log);
+        std::cerr << "[renderer] program link failed: " << log << std::endl;
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        glDeleteProgram(program);
+        program = 0;
+        return ERR_LINK_FAILED;
+    }
+
+    // Shaders are consumed by the program from here on
+    glDetachShader(program, vs);
+    glDetachShader(program, fs);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+
+    loc_model = glGetUniformLocation(program, "u_model");
+    loc_view_proj = glGetUniformLocation(program, "u_view_proj");
+    loc_color = glGetUniformLocation(program, "u_color");
+
+    // Fixed state for the whole context lifetime. On core-profile 3.x contexts
+    // attribute enabling is per-VAO, so those are enabled inside each VAO instead.
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    if (!uses_vao()) {
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+    }
+
+    initialized = true;
+    return OK;
+}
+
+void GLRenderer::shutdown() {
+    if (!initialized && program == 0) return;
+
+    for (auto& entry : mesh_cache) {
+        release_buffer(entry.second);
+    }
+    mesh_cache.clear();
+
+    if (program) {
+        glDeleteProgram(program);
+        program = 0;
+    }
+    initialized = false;
+}
+
+void GLRenderer::begin_frame(int p_width, int p_height, const Color& p_clear_color) {
+    if (!initialized) return;
+
+    glViewport(0, 0, p_width, p_height);
+    glClearColor(p_clear_color.r, p_clear_color.g, p_clear_color.b, p_clear_color.a);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+
+void GLRenderer::set_view_projection_matrix(const Matrix& p_view_projection) {
+    view_projection = p_view_projection;
+}
+
+void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform, const Color& p_surface_color) {
+    if (!initialized || !p_mesh) return;
+
+    GPUBuffer& buffer = mesh_cache[p_mesh];
+    ensure_uploaded(p_mesh, buffer);
+    if (buffer.index_count == 0) return; // empty mesh
+
+    bind_buffer(buffer);
+
+    float model_data[16];
+    Matrix::from_transform(p_world_transform).fill_gl_column_major(model_data);
+    float vp_data[16];
+    view_projection.fill_gl_column_major(vp_data);
+    float color_data[4] = { p_surface_color.r, p_surface_color.g, p_surface_color.b, p_surface_color.a };
+
+    glUseProgram(program);
+    glUniformMatrix4fv(loc_model, 1, GL_FALSE, model_data);
+    glUniformMatrix4fv(loc_view_proj, 1, GL_FALSE, vp_data);
+    glUniform4f(loc_color, color_data[0], color_data[1], color_data[2], color_data[3]);
+
+    glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
+}
+
+void GLRenderer::ensure_uploaded(const Mesh* p_mesh, GPUBuffer& p_buffer) {
+    if (p_buffer.vbo && p_buffer.mesh_version == p_mesh->get_version()) {
+        return; // still current
+    }
+    release_buffer(p_buffer);
+
+    const std::vector<Vector3>& vertices = p_mesh->get_vertices();
+    const std::vector<Vector3>& normals = p_mesh->get_normals();
+    const std::vector<int>& indices = p_mesh->get_indices();
+    if (vertices.empty() || indices.empty()) {
+        return;
+    }
+
+    // Interleave position + normal: 6 floats per vertex
+    std::vector<float> data(vertices.size() * 6);
+    for (size_t i = 0; i < vertices.size(); ++i) {
+        const Vector3& v = vertices[i];
+        const Vector3& n = i < normals.size() ? normals[i] : Vector3(0, 1, 0);
+        data[i * 6 + 0] = v.x;
+        data[i * 6 + 1] = v.y;
+        data[i * 6 + 2] = v.z;
+        data[i * 6 + 3] = n.x;
+        data[i * 6 + 4] = n.y;
+        data[i * 6 + 5] = n.z;
+    }
+
+    glGenBuffers(1, &p_buffer.vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, p_buffer.vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data.size() * sizeof(float)), data.data(), GL_STATIC_DRAW);
+
+    glGenBuffers(1, &p_buffer.ibo);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, p_buffer.ibo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(indices.size() * sizeof(int)), indices.data(), GL_STATIC_DRAW);
+
+    if (uses_vao()) {
+        // Capture buffers + attrib setup into a VAO so per-draw cost is one bind.
+        // In 3.x the enabled-attribute state belongs to the VAO, so enable inside it.
+        glGenVertexArrays(1, &p_buffer.vao);
+        glBindVertexArray(p_buffer.vao);
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
+        set_attrib_pointers();
+        glBindVertexArray(0);
+    }
+
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    p_buffer.index_count = static_cast<int>(indices.size());
+    p_buffer.mesh_version = p_mesh->get_version();
+}
+
+void GLRenderer::release_buffer(GPUBuffer& p_buffer) {
+    if (p_buffer.vbo) glDeleteBuffers(1, &p_buffer.vbo);
+    if (p_buffer.ibo) glDeleteBuffers(1, &p_buffer.ibo);
+    if (p_buffer.vao) glDeleteVertexArrays(1, &p_buffer.vao);
+    p_buffer = GPUBuffer();
+}
+
+void GLRenderer::set_attrib_pointers() const {
+    // The ARRAY buffer must already be bound (interleaved pos+normal layout)
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+                          reinterpret_cast<const void*>(3 * sizeof(float)));
+}
+
+} // namespace godot

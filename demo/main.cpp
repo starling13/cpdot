@@ -1,339 +1,205 @@
+// GodotPP interactive demo.
+//
+// Shows the scene/mesh stack through a replaceable rendering backend:
+// SDLWindow picks the best available OpenGL context (3.x first, any 2.x as
+// fallback) and Renderer::create() matches the backend to it - so this same
+// binary runs on both GL 2.x and GL 3.x machines.
+
+#include <chrono>
 #include <iostream>
-#include "godotpp/scene/spatial.hpp"
-#include "godotpp/scene/mesh.hpp"
+#include <unistd.h>
+
+#include "godotpp/render/sdl_window.hpp"
+#include "godotpp/render/renderer.hpp"
+#include "godotpp/scene/viewport.hpp"
+#include "godotpp/scene/camera.hpp"
 #include "godotpp/scene/primitive_mesh.hpp"
 #include "godotpp/scene/mesh_instance.hpp"
-#include "godotpp/containers/dictionary.hpp"
 
 using namespace godot;
 
-// Custom node that demonstrates callback overrides
-class TestNode : public Node {
+static long long now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// A Spatial whose children slowly orbit around the Y axis
+class SpinGroup : public Spatial {
 public:
-    String get_class_name() const override { return "TestNode"; }
-    
-    void _enter_tree() override {
-        std::cout << "TestNode [" << name.utf8() << "] entered tree" << std::endl;
+    SpinGroup() {
+        set_process(true);
     }
-    
-    void _exit_tree() override {
-        std::cout << "TestNode [" << name.utf8() << "] exited tree" << std::endl;
-    }
-    
-    void _ready() override {
-        std::cout << "TestNode [" << name.utf8() << "] is ready" << std::endl;
-    }
-    
+
+    String get_class_name() const override { return "SpinGroup"; }
+
     void _process(float p_delta) override {
-        std::cout << "TestNode [" << name.utf8() << "] processing, delta=" << p_delta << std::endl;
+        rotate_y(p_delta * 0.4f);
     }
+
+private:
 };
 
-// Custom spatial node
-class TestSpatial : public Spatial {
-public:
-    String get_class_name() const override { return "TestSpatial"; }
-    
-    void _enter_tree() override {
-        std::cout << "TestSpatial [" << name.utf8() << "] entered tree at " 
-                  << get_position().x << ", " << get_position().y << ", " << get_position().z << std::endl;
+static MeshInstance* make_mesh_instance(const String& p_name, const Ref<Mesh>& p_mesh, const Color& p_color) {
+    MeshInstance* instance = new MeshInstance();
+    instance->set_name(p_name);
+    instance->set_mesh(p_mesh); // the instance keeps its own reference to the resource
+
+    Ref<Material> material(new Material());
+    material->set_albedo(p_color);
+    instance->set_surface_material(material);
+    return instance;
+}
+
+static void build_scene(Viewport* p_root, Camera** p_camera_out) {
+    // Ground
+    Ref<PlaneMesh> floor_mesh(new PlaneMesh());
+    floor_mesh->set_size(Vector2(30.0f, 30.0f));
+    MeshInstance* floor = make_mesh_instance("Floor", floor_mesh, Color(0.45f, 0.52f, 0.45f, 1.0f));
+    p_root->add_child(floor);
+
+    // A row of colored boxes with varying heights
+    for (int i = -3; i <= 3; ++i) {
+        float t = (static_cast<float>(i + 3) / 6.0f);
+        Ref<BoxMesh> box_mesh(new BoxMesh());
+        box_mesh->set_size(Vector3(1.0f, 0.5f + 2.0f * std::sin(t * PI), 1.0f));
+
+        MeshInstance* box = make_mesh_instance("Box" + String::num_int64(i), box_mesh,
+                                               Color::from_hsv(i * 72.0f, 0.55f, 0.9f));
+        // Rest the box on the floor: center at half its height
+        box->set_position(Vector3(static_cast<float>(i) * 1.6f, box_mesh->get_size().y * 0.5f, -4.0f));
+        p_root->add_child(box);
     }
-    
-    void _process(float p_delta) override {
-        // Rotate slowly
-        rotate_y(p_delta * 0.1f);
-    }
-};
 
-void test_math() {
-    std::cout << "\n=== Testing Math ===" << std::endl;
-    
-    // Vector3
-    Vector3 v1(1, 2, 3);
-    Vector3 v2(4, 5, 6);
-    std::cout << "v1 = (" << v1.x << ", " << v1.y << ", " << v1.z << ")" << std::endl;
-    std::cout << "v1 + v2 = (" << (v1 + v2).x << ", " << (v1 + v2).y << ", " << (v1 + v2).z << ")" << std::endl;
-    std::cout << "v1.length() = " << v1.length() << std::endl;
-    std::cout << "v1.normalized() = (" << v1.normalized().x << ", " << v1.normalized().y << ", " << v1.normalized().z << ")" << std::endl;
-    std::cout << "v1.dot(v2) = " << v1.dot(v2) << std::endl;
-    std::cout << "v1.cross(v2) = (" << v1.cross(v2).x << ", " << v1.cross(v2).y << ", " << v1.cross(v2).z << ")" << std::endl;
-    
-    // Quaternion
-    Quaternion q = Quaternion::from_euler(Vector3(0, PI / 2, 0));
-    std::cout << "Quaternion from euler (0, 90deg, 0): (" << q.x << ", " << q.y << ", " << q.z << ", " << q.w << ")" << std::endl;
-    
-    // Transform3D
-    Transform3D t = Transform3D::from_euler(Vector3(0, PI / 4, 0), Vector3(1, 0, 0));
-    std::cout << "Transform origin: (" << t.origin.x << ", " << t.origin.y << ", " << t.origin.z << ")" << std::endl;
-    
-    // Transform a point
-    Vector3 point(0, 0, 1);
-    Vector3 transformed = t * point;
-    std::cout << "Transformed point (0,0,1): (" << transformed.x << ", " << transformed.y << ", " << transformed.z << ")" << std::endl;
-}
-
-void test_containers() {
-    std::cout << "\n=== Testing Containers ===" << std::endl;
-    
-    // List
-    List<int> list;
-    list.push_back(1);
-    list.push_back(2);
-    list.push_back(3);
-    std::cout << "List: ";
-    for (int v : list) std::cout << v << " ";
-    std::cout << std::endl;
-    
-    // Set
-    Set<int> set;
-    set.insert(1);
-    set.insert(2);
-    set.insert(2); // Duplicate
-    set.insert(3);
-    std::cout << "Set size (should be 3): " << set.size() << std::endl;
-    
-    // Dictionary
-    Dictionary<String, int> dict;
-    dict.set("one", 1);
-    dict.set("two", 2);
-    dict.set("three", 3);
-    std::cout << "Dictionary['two'] = " << dict.get("two", -1) << std::endl;
-    std::cout << "Dictionary has 'two': " << (dict.has("two") ? "yes" : "no") << std::endl;
-    
-    // Variant
-    Variant v1(true);
-    Variant v2(42);
-    Variant v3(3.14f);
-    Variant v4("hello");
-    Variant v5(Vector3(1, 2, 3));
-    
-    std::cout << "Variant bool: " << (v1.operator bool() ? "true" : "false") << std::endl;
-    std::cout << "Variant int: " << v2.to_int() << std::endl;
-    std::cout << "Variant string: " << v4.string().utf8() << std::endl;
-}
-
-void test_node_hierarchy() {
-    std::cout << "\n=== Testing Node Hierarchy ===" << std::endl;
-    
-    // Create scene tree
-    SceneTree* tree = SceneTree::get_singleton();
-    
-    // Create root node
-    Node* root = new Node();
-    root->set_name("Root");
-    
-    // Create child nodes
-    TestNode* child1 = new TestNode();
-    child1->set_name("Child1");
-    
-    TestNode* child2 = new TestNode();
-    child2->set_name("Child2");
-    
-    // Create nested structure
-    Node* grandchild = new Node();
-    grandchild->set_name("Grandchild");
-    child1->add_child(grandchild);
-    
-    root->add_child(child1);
-    root->add_child(child2);
-    
-    // Set as root of scene tree
-    tree->set_root(root);
-    
-    std::cout << "Root children count: " << root->get_child_count() << std::endl;
-    std::cout << "Child1 parent: " << child1->get_parent()->get_name().utf8() << std::endl;
-    std::cout << "Grandchild path: " << grandchild->get_path().string().utf8() << std::endl;
-    
-    // Find node
-    Node* found = root->find_node("Child1/Grandchild");
-    if (found) {
-        std::cout << "Found node: " << found->get_name().utf8() << std::endl;
-    }
-    
-    // Groups
-    child1->add_to_group("important");
-    child2->add_to_group("important");
-    std::cout << "Child1 in group 'important': " << (child1->is_in_group("important") ? "yes" : "no") << std::endl;
-    
-    // Cleanup
-    tree->set_root(nullptr);
-    delete root;
-}
-
-void test_spatial_transform() {
-    std::cout << "\n=== Testing Spatial Transform ===" << std::endl;
-    
-    SceneTree* tree = SceneTree::get_singleton();
-    
-    // Create world
-    Spatial* world = new Spatial();
-    world->set_name("World");
-    
-    // Create player
-    TestSpatial* player = new TestSpatial();
-    player->set_name("Player");
-    player->set_position(Vector3(0, 1, 0));
-    
-    // Create enemy
-    Spatial* enemy = new Spatial();
-    enemy->set_name("Enemy");
-    enemy->set_position(Vector3(5, 0, 5));
-    enemy->look_at(Vector3(0, 0, 0)); // Look at origin
-    
-    world->add_child(player);
-    world->add_child(enemy);
-    
-    tree->set_root(world);
-    
-    std::cout << "Player position: (" << player->get_position().x << ", " 
-              << player->get_position().y << ", " << player->get_position().z << ")" << std::endl;
-    std::cout << "Player global position: (" << player->get_global_position().x << ", " 
-              << player->get_global_position().y << ", " << player->get_global_position().z << ")" << std::endl;
-    
-    // Move player
-    player->translate(Vector3(1, 0, 0));
-    std::cout << "After translate(1,0,0): (" << player->get_position().x << ", " 
-              << player->get_position().y << ", " << player->get_position().z << ")" << std::endl;
-    
-    // Rotate player
-    player->rotate_y(PI / 4); // 45 degrees
-    std::cout << "After rotate_y(45deg): rotation=(" << player->get_rotation().x << ", " 
-              << player->get_rotation().y << ", " << player->get_rotation().z << ")" << std::endl;
-    
-    // Look at
-    player->look_at(enemy->get_position());
-    std::cout << "After look_at(enemy): rotation=(" << player->get_rotation().x << ", " 
-              << player->get_rotation().y << ", " << player->get_rotation().z << ")" << std::endl;
-    
-    // Transform inheritance
-    Spatial* child = new Spatial();
-    child->set_name("Child");
-    child->set_position(Vector3(1, 0, 0));
-    player->add_child(child);
-    
-    std::cout << "Child local position: (" << child->get_position().x << ", " 
-              << child->get_position().y << ", " << child->get_position().z << ")" << std::endl;
-    std::cout << "Child global position: (" << child->get_global_position().x << ", " 
-              << child->get_global_position().y << ", " << child->get_global_position().z << ")" << std::endl;
-    
-    // Cleanup
-    tree->set_root(nullptr);
-    delete world;
-}
-
-void test_process_loop() {
-    std::cout << "\n=== Testing Process Loop ===" << std::endl;
-    
-    SceneTree* tree = SceneTree::get_singleton();
-    
-    Spatial* root = new Spatial();
-    root->set_name("Root");
-    
-    TestSpatial* rotator = new TestSpatial();
-    rotator->set_name("Rotator");
-    rotator->set_process(true);
-    root->add_child(rotator);
-    
-    tree->set_root(root);
-    
-    // Simulate a few frames
+    // Orbiting satellites (boxes + spheres) around the center
+    SpinGroup* spin = new SpinGroup();
+    spin->set_name("Spin");
     for (int i = 0; i < 3; ++i) {
-        std::cout << "\n--- Frame " << i << " ---" << std::endl;
-        tree->process(0.016f); // ~60 FPS
-        
-        // Print current rotation
-        Vector3 rot = rotator->get_rotation();
-        std::cout << "Current rotation (deg): (" 
-                  << rot.x * RAD_TO_DEG << ", " 
-                  << rot.y * RAD_TO_DEG << ", " 
-                  << rot.z * RAD_TO_DEG << ")" << std::endl;
+        float angle = static_cast<float>(i) * TAU / 3.0f;
+
+        Ref<Mesh> satellite_mesh;
+        if (i == 1) {
+            Ref<SphereMesh> sphere(new SphereMesh());
+            sphere->set_radius(0.9f);
+            satellite_mesh = sphere; // converting Ref<SphereMesh> -> Ref<Mesh>
+        } else {
+            Ref<BoxMesh> box(new BoxMesh());
+            box->set_size(Vector3(1.2f, 1.2f, 1.2f));
+            satellite_mesh = box;
+        }
+
+        MeshInstance* satellite = make_mesh_instance("Satellite" + String::num_int64(i), satellite_mesh,
+                                                     Color::from_hsv(i * 120.0f + 30.0f, 0.7f, 0.95f));
+        satellite->set_position(Vector3(std::cos(angle) * 5.5f, 2.2f + i * 0.8f, std::sin(angle) * 5.5f));
+        spin->add_child(satellite);
     }
-    
-    // Cleanup
-    tree->set_root(nullptr);
-    delete root;
-}
+    p_root->add_child(spin);
 
-void test_meshes() {
-    std::cout << "\n=== Testing Meshes ===" << std::endl;
+    // A hero sphere in the middle
+    Ref<SphereMesh> hero_mesh(new SphereMesh());
+    hero_mesh->set_radius(1.4f);
+    hero_mesh->set_phi_segments(32);
+    hero_mesh->set_theta_segments(16);
+    MeshInstance* hero = make_mesh_instance("Hero", hero_mesh, Color::from_hsv(200.0f, 0.5f, 0.95f));
+    hero->set_position(Vector3(0.0f, 1.4f, 0.0f));
+    p_root->add_child(hero);
 
-    SceneTree* tree = SceneTree::get_singleton();
-
-    // Create world
-    Spatial* world = new Spatial();
-    world->set_name("World");
-
-    // Create a box mesh and instance
-    MeshInstance* box_instance = new MeshInstance();
-    box_instance->set_name("Box");
-    BoxMesh* box_mesh = new BoxMesh();
-    box_mesh->set_size(Vector3(1, 1, 1));
-    box_instance->set_mesh(box_mesh);
-    box_instance->set_position(Vector3(0, 0.5, 0));
-    world->add_child(box_instance);
-
-    std::cout << "BoxMesh vertices: " << box_mesh->get_vertex_count() << std::endl;
-    std::cout << "BoxMesh indices: " << box_mesh->get_index_count() << std::endl;
-    std::cout << "Box position: (" << box_instance->get_position().x << ", "
-              << box_instance->get_position().y << ", " << box_instance->get_position().z << ")" << std::endl;
-
-    // Create a sphere mesh and instance
-    MeshInstance* sphere_instance = new MeshInstance();
-    sphere_instance->set_name("Sphere");
-    SphereMesh* sphere_mesh = new SphereMesh();
-    sphere_mesh->set_radius(0.5f);
-    sphere_mesh->set_phi_segments(32);
-    sphere_mesh->set_theta_segments(16);
-    sphere_instance->set_mesh(sphere_mesh);
-    sphere_instance->set_position(Vector3(2, 0.5, 0));
-    world->add_child(sphere_instance);
-
-    std::cout << "SphereMesh vertices: " << sphere_mesh->get_vertex_count() << std::endl;
-    std::cout << "SphereMesh indices: " << sphere_mesh->get_index_count() << std::endl;
-
-    // Create a plane mesh and instance
-    MeshInstance* plane_instance = new MeshInstance();
-    plane_instance->set_name("Ground");
-    PlaneMesh* plane_mesh = new PlaneMesh();
-    plane_mesh->set_size(Vector2(10, 10));
-    plane_mesh->set_tessellation(Vector2(10, 10));
-    plane_instance->set_mesh(plane_mesh);
-    plane_instance->set_position(Vector3(0, 0, 0));
-    world->add_child(plane_instance);
-
-    std::cout << "PlaneMesh vertices: " << plane_mesh->get_vertex_count() << std::endl;
-    std::cout << "PlaneMesh indices: " << plane_mesh->get_index_count() << std::endl;
-
-    // Add to scene tree
-    tree->set_root(world);
-
-    std::cout << "World has " << world->get_child_count() << " children" << std::endl;
-
-    // Cleanup
-    tree->set_root(nullptr);
-    delete world;
+    // Camera is a direct child of the root viewport (local space == world space)
+    Camera* camera = new Camera();
+    camera->set_name("Camera");
+    camera->set_fov(70.0f);
+    *p_camera_out = camera;
+    p_root->add_child(camera);
 }
 
 int main() {
-    std::cout << "========================================" << std::endl;
-    std::cout << "  GodotPP C++ Library - Demo Application" << std::endl;
-    std::cout << "========================================" << std::endl;
+    std::cout << "=== GodotPP Demo ===" << std::endl;
 
-    try {
-        test_math();
-        test_containers();
-        test_node_hierarchy();
-        test_spatial_transform();
-        test_meshes();
-        test_process_loop();
-
-        std::cout << "\n========================================" << std::endl;
-        std::cout << "  All tests completed successfully!" << std::endl;
-        std::cout << "========================================" << std::endl;
-
-        return 0;
-    } catch (const std::exception& e) {
-        std::cerr << "Error: " << e.what() << std::endl;
+    SDLWindow window;
+    if (!window.create("GodotPP - replaceable renderer demo", 1280, 720)) {
+        std::cerr << "Failed to create a window with an OpenGL context." << std::endl;
         return 1;
     }
+
+    std::cout << "GL context : " << window.get_gl_version_string().utf8() << std::endl;
+    std::cout << "GL renderer: " << window.get_gl_renderer_string().utf8() << std::endl;
+
+    // The replaceable part: pick the backend for whatever context we actually got
+    std::unique_ptr<Renderer> renderer = Renderer::create(window.get_gl_major_version(), window.get_gl_minor_version());
+    std::cout << "Backend    : " << renderer->get_name() << std::endl;
+
+    SceneTree tree; // local (non-singleton) scene; its destructor frees the root subtree
+    Viewport* root_viewport = new Viewport();
+    root_viewport->set_name("RootViewport");
+    tree.set_root(root_viewport); // caller keeps ownership, as with all set_root() use in this project
+
+    root_viewport->attach_renderer(std::move(renderer));
+    Error err = root_viewport->initialize_rendering(window.get_width(), window.get_height());
+    if (err != OK) {
+        std::cerr << "Renderer initialization failed: " << error_string(err) << std::endl;
+        return 1;
+    }
+
+    Camera* camera = nullptr;
+    build_scene(root_viewport, &camera);
+
+    std::cout << "Drag with the mouse to orbit, ESC or window close to quit." << std::endl;
+
+    // Orbit state (spherical coordinates around a target point)
+    const Vector3 target(0.0f, 1.5f, 0.0f);
+    float yaw = 0.9f;
+    float pitch = -0.42f;
+    const float distance = 16.0f;
+
+    bool running = true;
+    long long last_ms = now_ms();
+
+    while (running) {
+        long long now = now_ms();
+        float dt = static_cast<float>(now - last_ms) / 1000.0f;
+        last_ms = now;
+        if (dt > 0.1f) dt = 0.1f;
+
+        SDLWindow::InputState input = window.poll_events();
+        if (input.quit) {
+            running = false;
+        }
+
+        // Orbit controls: left mouse drag
+        if (input.mouse_dx != 0.0f || input.mouse_dy != 0.0f) {
+            yaw += input.mouse_dx * 0.008f;
+            pitch -= input.mouse_dy * 0.008f;
+            if (pitch < -1.45f) pitch = -1.45f;
+            if (pitch > -0.05f) pitch = -0.05f;
+        }
+
+        // Place the camera on the orbit sphere and aim it at the target
+        float cos_pitch = std::cos(pitch);
+        Vector3 position(target.x + std::sin(yaw) * cos_pitch * distance,
+                         target.y + std::sin(pitch) * -distance, // pitch < 0 -> above target
+                         target.z + std::cos(yaw) * cos_pitch * distance);
+        camera->set_position(position);
+        camera->look_at(target);
+
+        tree.process(dt);
+
+        if (input.width > 0 && input.height > 0) {
+            root_viewport->update_viewport_size(input.width, input.height);
+        }
+
+        root_viewport->render_frame();
+        window.swap_buffers();
+
+        // Cap at ~60 fps to keep CPU usage sane on fast machines
+        long long frame_time = now_ms() - now;
+        if (frame_time < 16) {
+            usleep(static_cast<useconds_t>((16 - frame_time) * 1000));
+        }
+    }
+
+    tree.set_root(nullptr); // detach before the stack SceneTree is torn down
+    delete root_viewport;   // frees the whole scene subtree + releases mesh/material refs
+
+    window.destroy();
+    std::cout << "Bye." << std::endl;
+    return 0;
 }

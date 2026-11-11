@@ -1,16 +1,17 @@
 #ifndef GODOTPP_MESH_HPP
 #define GODOTPP_MESH_HPP
 
-#include "godotpp/core/refcounted.hpp"
+#include "godotpp/scene/resource.hpp"
 #include "godotpp/core/math.hpp"
 #include "godotpp/containers/string.hpp"
 #include "godotpp/containers/list.hpp"
 #include <vector>
+#include <cstdint>
 
 namespace godot {
 
-// Mesh - base class for all mesh types
-class Mesh : public RefCounted {
+// Mesh - base class for all mesh types (Godot: scene/resources/mesh.h)
+class Mesh : public Resource {
 public:
     // Surface format flags
     enum SurfaceFormat {
@@ -36,7 +37,7 @@ public:
 
     // Constructors
     Mesh() = default;
-    virtual ~Mesh() = default;
+    ~Mesh() override = default;
 
     // Get class name
     String get_class_name() const override { return "Mesh"; }
@@ -53,9 +54,23 @@ public:
     virtual Transform3D get_surface_transform(int p_surface = 0) const { return Transform3D::identity(); }
     virtual void set_surface_transform(int p_surface, const Transform3D& p_transform) {}
 
-    // Vertex data (for debugging/inspection)
+    // Vertex data (for debugging/inspection, and for CPU-side renderers).
+    // PrimitiveMesh subclasses override with their generated geometry.
     virtual size_t get_vertex_count() const { return 0; }
     virtual size_t get_index_count() const { return 0; }
+    virtual const std::vector<Vector3>& get_vertices() const;
+    virtual const std::vector<Vector3>& get_normals() const;
+    virtual const std::vector<int>& get_indices() const;
+
+    // Data version - bumped whenever the geometry changes so renderers can
+    // invalidate their GPU-side cache (Godot's mesh caching works this way)
+    uint32_t get_version() const { return version; }
+
+protected:
+    void _bump_version() { ++version; }
+
+private:
+    uint32_t version{0};
 };
 
 } // namespace godot

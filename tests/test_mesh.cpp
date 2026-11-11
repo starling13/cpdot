@@ -148,20 +148,28 @@ void test_mesh_instance() {
     MeshInstance* mi = new MeshInstance();
 
     // Default mesh should be nullptr
-    if (mi->get_mesh() != nullptr) {
-        std::cerr << "FAIL: Default mesh should be nullptr" << std::endl;
+    if (!mi->get_mesh().is_null()) {
+        std::cerr << "FAIL: Default mesh should be null" << std::endl;
         delete mi;
         exit(1);
     }
 
-    // Set a mesh
-    BoxMesh* box = new BoxMesh();
-    mi->set_mesh(box);
+    // Set a mesh - the instance must hold its own reference (Godot's Ref<Mesh>)
+    BoxMesh* box_raw = new BoxMesh();
+    Ref<Mesh> local_box(box_raw);
+    mi->set_mesh(local_box);
 
-    if (mi->get_mesh() != box) {
+    if (!(mi->get_mesh() == box_raw)) {
         std::cerr << "FAIL: Mesh not set correctly" << std::endl;
         delete mi;
-        delete box;
+        exit(1);
+    }
+
+    // Both the local ref and the instance hold references
+    if (local_box.get_reference_count() != 2) {
+        std::cerr << "FAIL: Expected reference count 2, got "
+                  << local_box.get_reference_count() << std::endl;
+        delete mi;
         exit(1);
     }
 
@@ -170,7 +178,6 @@ void test_mesh_instance() {
     if (mi->get_cast_shadow() != MeshInstance::CASTING_SHADOWS_DISABLED) {
         std::cerr << "FAIL: Shadow casting mode not set correctly" << std::endl;
         delete mi;
-        delete box;
         exit(1);
     }
 
@@ -179,12 +186,38 @@ void test_mesh_instance() {
     if (mi->has_receive_shadow()) {
         std::cerr << "FAIL: Shadow receiving not set correctly" << std::endl;
         delete mi;
-        delete box;
         exit(1);
     }
 
+    // Surface material override is optional and defaults to null
+    if (!mi->get_surface_material().is_null()) {
+        std::cerr << "FAIL: Default surface material should be null" << std::endl;
+        delete mi;
+        exit(1);
+    }
+    Ref<Material> mat_raw(new Material());
+    mat_raw->set_albedo(Color::RED);
+    mi->set_surface_material(mat_raw);
+    if (!(mi->get_surface_material() == mat_raw.get_ptr()) ||
+        !(mi->get_surface_material()->get_albedo() == Color::RED)) {
+        std::cerr << "FAIL: Surface material not set correctly" << std::endl;
+        delete mi;
+        exit(1);
+    }
+
+    // Dropping an extra ref must NOT free the mesh -
+    // the instance keeps it alive (and frees it when the instance is deleted)
+    {
+        Ref<Mesh> gone(box_raw);
+    }
+    if (mi->get_mesh().is_null()) {
+        std::cerr << "FAIL: MeshInstance must keep its mesh alive" << std::endl;
+        delete mi;
+        exit(1);
+    }
+
+    // Deleting the instance releases the last references (mesh + material freed)
     delete mi;
-    delete box;
     std::cout << "PASS" << std::endl;
 }
 
@@ -196,9 +229,9 @@ void test_mesh_in_scene_tree() {
     MeshInstance* root = new MeshInstance();
     root->set_name("RootMesh");
 
-    BoxMesh* box = new BoxMesh();
+    Ref<BoxMesh> box(new BoxMesh());
     box->set_size(Vector3(1, 2, 1));
-    root->set_mesh(box);
+    root->set_mesh(box); // instance takes its own reference
 
     // Add to scene tree
     tree->set_root(root);
@@ -213,22 +246,19 @@ void test_mesh_in_scene_tree() {
         std::cerr << "FAIL: MeshInstance position not set correctly" << std::endl;
         tree->set_root(nullptr);
         delete root;
-        delete box;
         exit(1);
     }
 
-    // Verify mesh is still accessible
-    if (root->get_mesh() != box) {
+    // Verify mesh is still accessible (and it is the same resource)
+    if (!(root->get_mesh() == box.get_ptr())) {
         std::cerr << "FAIL: Mesh lost after adding to scene tree" << std::endl;
         tree->set_root(nullptr);
         delete root;
-        delete box;
         exit(1);
     }
 
     tree->set_root(nullptr);
-    delete root;
-    delete box;
+    delete root; // releases the instance's ref; 'box' keeps it alive until scope end
     std::cout << "PASS" << std::endl;
 }
 
