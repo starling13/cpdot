@@ -1,6 +1,11 @@
 #include <iostream>
 #include <cmath>
 #include "godotpp/scene/spatial.hpp"
+#include "godotpp/scene/lod.hpp"
+#include "godotpp/scene/viewport.hpp"
+#include "godotpp/scene/camera.hpp"
+#include "godotpp/scene/mesh_instance.hpp"
+#include "godotpp/scene/primitive_mesh.hpp"
 
 using namespace godot;
 
@@ -335,6 +340,144 @@ void test_set_identity() {
     std::cout << "PASS" << std::endl;
 }
 
+void test_lod() {
+    std::cout << "Test: LOD" << std::endl;
+
+    // Godot 3.6 property defaults
+    LOD* standalone = new LOD();
+    if (!APPROX_EQ(standalone->get_hysteresis(), 1.0f, 0.001f) ||
+        standalone->get_lod_priority() != 0) {
+        std::cerr << "FAIL: Default hysteresis/lod_priority incorrect" << std::endl;
+        delete standalone;
+        exit(1);
+    }
+    if (standalone->get_class_name() != String("LOD")) {
+        std::cerr << "FAIL: LOD class name incorrect" << std::endl;
+        delete standalone;
+        exit(1);
+    }
+    delete standalone;
+
+    // Live scene: viewport root, an LOD with two spatial children (plus one
+    // non-spatial child the LOD system must ignore) and a camera on the X axis.
+    SceneTree* tree = SceneTree::get_singleton();
+    Viewport* vp = new Viewport();
+    tree->set_root(vp);
+
+    LOD* lod = new LOD();
+    MeshInstance* hi = new MeshInstance();   // band [0, 10)
+    Ref<SphereMesh> hi_mesh(new SphereMesh());
+    hi->set_mesh(hi_mesh);
+    hi->set_lod_range(10.0f);
+    Node* ignored = new Node();              // non-spatial: must be skipped
+    MeshInstance* lo = new MeshInstance();   // band [10, 30)
+    Ref<BoxMesh> lo_mesh(new BoxMesh());
+    lo->set_mesh(lo_mesh);
+    lo->set_lod_range(20.0f);
+
+    lod->add_child(hi);
+    lod->add_child(ignored);
+    lod->add_child(lo);
+    vp->add_child(lod);
+
+    Camera* cam = new Camera();
+    cam->set_position(Vector3(5, 0, 0));     // distance 5 from the LOD at origin
+    vp->add_child(cam);
+
+    tree->process(0.016f);
+    if (lod->get_current_level() != 0 || !hi->is_visible() || lo->is_visible()) {
+        std::cerr << "FAIL: distance 5 must show level 0, got " << lod->get_current_level() << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // Receding to 15 crosses band edge 10 (hysteresis default 1 -> threshold 11)
+    cam->set_position(Vector3(15, 0, 0));
+    tree->process(0.016f);
+    if (lod->get_current_level() != 1 || hi->is_visible() || !lo->is_visible()) {
+        std::cerr << "FAIL: distance 15 must show level 1, got " << lod->get_current_level() << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // Approaching back to 2 uses the nominal edge (no hysteresis on approach)
+    cam->set_position(Vector3(2, 0, 0));
+    tree->process(0.016f);
+    if (lod->get_current_level() != 0 || !hi->is_visible()) {
+        std::cerr << "FAIL: approaching to distance 2 must return to level 0" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // Hysteresis: with h = 5 the coarser threshold moves from 10 to 15, so
+    // receding to 12 must NOT switch (without it, 12 >= 11 would have).
+    lod->set_hysteresis(5.0f);
+    cam->set_position(Vector3(12, 0, 0));
+    tree->process(0.016f);
+    if (lod->get_current_level() != 0) {
+        std::cerr << "FAIL: hysteresis must delay the coarser switch until 15" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // ...and receding past 15 + h does switch
+    cam->set_position(Vector3(16, 0, 0));
+    tree->process(0.016f);
+    if (lod->get_current_level() != 1) {
+        std::cerr << "FAIL: distance 16 must exceed the hysteresis threshold" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // Beyond all ranges (30 + h = 35): everything hidden, level -1
+    cam->set_position(Vector3(40, 0, 0));
+    tree->process(0.016f);
+    if (lod->get_current_level() != -1 || hi->is_visible() || lo->is_visible()) {
+        std::cerr << "FAIL: distance 40 must cull all children" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // Approaching out of the culled state restores a child (nominal edge 30)
+    cam->set_position(Vector3(25, 0, 0));
+    tree->process(0.016f);
+    if (lod->get_current_level() != 1 || !lo->is_visible()) {
+        std::cerr << "FAIL: approaching from beyond all ranges must restore level 1" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    // lod_priority throttle: negative priority updates every -priority frames
+    lod->set_lod_priority(-3);
+    cam->set_position(Vector3(45, 0, 0)); // would cull if evaluated now
+    tree->process(0.016f);
+    tree->process(0.016f);
+    if (lod->get_current_level() != 1) {
+        std::cerr << "FAIL: lod_priority -3 must not update within two frames" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+    tree->process(0.016f); // third frame -> evaluation happens (45 >= 35)
+    if (lod->get_current_level() != -1) {
+        std::cerr << "FAIL: lod_priority -3 must update on the third frame" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    tree->set_root(nullptr);
+    delete vp; // frees the whole subtree (LOD, children, camera)
+    std::cout << "PASS" << std::endl;
+}
+
 int main() {
     std::cout << "=== GodotPP Spatial Tests ===" << std::endl;
     std::cout << std::endl;
@@ -350,6 +493,7 @@ int main() {
     test_to_global_to_local();
     test_visibility();
     test_set_identity();
+    test_lod();
     
     std::cout << std::endl;
     std::cout << "All tests passed!" << std::endl;

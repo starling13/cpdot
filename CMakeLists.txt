@@ -29,6 +29,7 @@ set(LIB_SOURCES
     src/scene/mesh.cpp
     src/scene/primitive_mesh.cpp
     src/scene/mesh_instance.cpp
+    src/scene/lod.cpp
     src/scene/viewport.cpp
     src/render/renderer.cpp
     src/render/gl_renderer_base.cpp

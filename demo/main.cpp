@@ -15,6 +15,7 @@
 #include "godotpp/scene/camera.hpp"
 #include "godotpp/scene/primitive_mesh.hpp"
 #include "godotpp/scene/mesh_instance.hpp"
+#include "godotpp/scene/lod.hpp"
 
 using namespace godot;
 
@@ -114,6 +115,28 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     float tube_radius = (torus->get_outer_radius() - torus->get_inner_radius()) * 0.5f;
     tor_inst->set_position(Vector3(4.5f, tube_radius, 5.0f));
     p_root->add_child(tor_inst);
+
+    // LOD demo: high-detail sphere close up, a plain box far away. Each child's
+    // band comes from its Spatial::lod_range (Godot-style): [0,12) and [12,...).
+    LOD* lod = new LOD();
+    lod->set_name("LOD");
+
+    Ref<SphereMesh> lod_hi_mesh(new SphereMesh());
+    lod_hi_mesh->set_radius(1.0f);
+    lod_hi_mesh->set_phi_segments(32);
+    lod_hi_mesh->set_theta_segments(16);
+    MeshInstance* lod_hi = make_mesh_instance("LODHighest", lod_hi_mesh, Color::from_hsv(330.0f, 0.5f, 0.9f));
+    lod_hi->set_lod_range(12.0f);
+
+    Ref<BoxMesh> lod_lo_mesh(new BoxMesh());
+    lod_lo_mesh->set_size(Vector3(2.0f, 2.0f, 2.0f));
+    MeshInstance* lod_lo = make_mesh_instance("LODLowest", lod_lo_mesh, Color::from_hsv(95.0f, 0.45f, 0.85f));
+    lod_lo->set_lod_range(100.0f);
+
+    lod->add_child(lod_hi);
+    lod->add_child(lod_lo);
+    lod->set_position(Vector3(9.5f, 1.2f, 5.0f));
+    p_root->add_child(lod);
 
     // A hero sphere in the middle
     Ref<SphereMesh> hero_mesh(new SphereMesh());
