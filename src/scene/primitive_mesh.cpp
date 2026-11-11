@@ -250,4 +250,309 @@ void PlaneMesh::_generate_mesh() {
     _bump_version();
 }
 
+// ============================================================================
+// CapsuleMesh
+// ============================================================================
+
+CapsuleMesh::CapsuleMesh() {
+    _generate_mesh();
+}
+
+void CapsuleMesh::set_mid_height(float p_value) {
+    mid_height = p_value;
+    _generate_mesh();
+}
+
+void CapsuleMesh::set_radial_segments(int p_segments) {
+    radial_segments = p_segments;
+    _generate_mesh();
+}
+
+void CapsuleMesh::set_radius(float p_value) {
+    radius = p_value;
+    _generate_mesh();
+}
+
+void CapsuleMesh::set_rings(int p_rings) {
+    rings = p_rings;
+    _generate_mesh();
+}
+
+size_t CapsuleMesh::get_vertex_count() const {
+    return vertices.size();
+}
+
+size_t CapsuleMesh::get_index_count() const {
+    return indices.size();
+}
+
+void CapsuleMesh::_generate_mesh() {
+    vertices.clear();
+    normals.clear();
+    indices.clear();
+
+    // Surface of revolution around Y: hemispherical ends + cylindrical middle.
+    // The `rings` latitude rows are spread uniformly along the total height,
+    // as Godot documents it ("number of rings along the height").
+    float half_mid = mid_height * 0.5f;
+    float top_y = half_mid + radius;
+
+    for (int iy = 0; iy <= rings; ++iy) {
+        float y = -top_y + (2.0f * top_y) * iy / static_cast<float>(rings);
+
+        // Cross-section radius at this height and the normal's Y component.
+        // On a cap, |P - cap_center| == radius exactly, so the unit normal is
+        // (cos(a)*row_radius/radius, +/-dy/radius, sin(a)*row_radius/radius)
+        // with no extra normalization needed; in the middle dy <= 0 and it
+        // reduces to a horizontal normal.
+        float dy = std::abs(y) - half_mid;
+        float row_radius;
+        float ny;
+        if (dy <= 0.0f) {
+            row_radius = radius;
+            ny = 0.0f;
+        } else {
+            float d2 = radius * radius - dy * dy;
+            if (d2 < 0.0f) d2 = 0.0f;
+            row_radius = std::sqrt(d2);
+            ny = (y > 0.0f ? dy : -dy) / radius;
+        }
+
+        for (int ix = 0; ix <= radial_segments; ++ix) {
+            float a = ix / static_cast<float>(radial_segments) * TAU;
+            float c = std::cos(a), s = std::sin(a);
+
+            vertices.push_back(Vector3(row_radius * c, y, row_radius * s));
+            normals.push_back(
+                    Vector3(c * (row_radius / radius), ny, s * (row_radius / radius)));
+        }
+    }
+
+    // Grid indices: same pattern as SphereMesh (pole rows degenerate to fans)
+    for (int iy = 0; iy < rings; ++iy) {
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            int first = iy * (radial_segments + 1) + ix;
+            int second = first + radial_segments + 1;
+
+            indices.push_back(first);
+            indices.push_back(second);
+            indices.push_back(first + 1);
+            indices.push_back(first + 1);
+            indices.push_back(second);
+            indices.push_back(second + 1);
+        }
+    }
+
+    _bump_version();
+}
+
+// ============================================================================
+// CylinderMesh
+// ============================================================================
+
+CylinderMesh::CylinderMesh() {
+    _generate_mesh();
+}
+
+void CylinderMesh::set_bottom_radius(float p_value) {
+    bottom_radius = p_value;
+    _generate_mesh();
+}
+
+void CylinderMesh::set_height(float p_value) {
+    height = p_value;
+    _generate_mesh();
+}
+
+void CylinderMesh::set_radial_segments(int p_segments) {
+    radial_segments = p_segments;
+    _generate_mesh();
+}
+
+void CylinderMesh::set_rings(int p_rings) {
+    rings = p_rings;
+    _generate_mesh();
+}
+
+void CylinderMesh::set_top_radius(float p_value) {
+    top_radius = p_value;
+    _generate_mesh();
+}
+
+size_t CylinderMesh::get_vertex_count() const {
+    return vertices.size();
+}
+
+size_t CylinderMesh::get_index_count() const {
+    return indices.size();
+}
+
+void CylinderMesh::_generate_mesh() {
+    vertices.clear();
+    normals.clear();
+    indices.clear();
+
+    float half_h = height * 0.5f;
+    float slope = (top_radius - bottom_radius) / height; // dr/dy of the side wall
+
+    // Side wall: rings+1 rows, radius interpolated bottom -> top (a cone when
+    // one radius is zero). The outward normal tilts by exactly -dr/dy.
+    for (int iy = 0; iy <= rings; ++iy) {
+        float y = -half_h + height * static_cast<float>(iy) / static_cast<float>(rings);
+        float r_row = bottom_radius + (top_radius - bottom_radius) *
+                                       static_cast<float>(iy) / static_cast<float>(rings);
+
+        for (int ix = 0; ix <= radial_segments; ++ix) {
+            float a = ix / static_cast<float>(radial_segments) * TAU;
+            float c = std::cos(a), s = std::sin(a);
+
+            vertices.push_back(Vector3(r_row * c, y, r_row * s));
+            float inv_len = 1.0f / std::sqrt(1.0f + slope * slope);
+            normals.push_back(Vector3(c * inv_len, -slope * inv_len, s * inv_len));
+        }
+    }
+
+    // Wall indices (grid quads)
+    for (int iy = 0; iy < rings; ++iy) {
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            int first = iy * (radial_segments + 1) + ix;
+            int second = first + radial_segments + 1;
+
+            indices.push_back(first);
+            indices.push_back(second);
+            indices.push_back(first + 1);
+            indices.push_back(first + 1);
+            indices.push_back(second);
+            indices.push_back(second + 1);
+        }
+    }
+
+    // Top cap: fan from the center, front face pointing up. Skipped when the
+    // top radius is zero (cone), as Godot documents it.
+    if (top_radius > 0.0f) {
+        int base = static_cast<int>(vertices.size());
+        vertices.push_back(Vector3(0.0f, half_h, 0.0f));
+        normals.push_back(Vector3(0.0f, 1.0f, 0.0f));
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            float a = ix / static_cast<float>(radial_segments) * TAU;
+            vertices.push_back(
+                    Vector3(top_radius * std::cos(a), half_h, top_radius * std::sin(a)));
+            normals.push_back(Vector3(0.0f, 1.0f, 0.0f));
+        }
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            int i0 = base + 1 + ix;
+            int i1 = base + 1 + (ix + 1) % radial_segments; // wrap back to the first rim vertex
+            indices.push_back(base);
+            indices.push_back(i1);
+            indices.push_back(i0);
+        }
+    }
+
+    // Bottom cap: same fan, front face pointing down.
+    if (bottom_radius > 0.0f) {
+        int base = static_cast<int>(vertices.size());
+        vertices.push_back(Vector3(0.0f, -half_h, 0.0f));
+        normals.push_back(Vector3(0.0f, -1.0f, 0.0f));
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            float a = ix / static_cast<float>(radial_segments) * TAU;
+            vertices.push_back(
+                    Vector3(bottom_radius * std::cos(a), -half_h, bottom_radius * std::sin(a)));
+            normals.push_back(Vector3(0.0f, -1.0f, 0.0f));
+        }
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            int i0 = base + 1 + ix;
+            int i1 = base + 1 + (ix + 1) % radial_segments; // wrap back to the first rim vertex
+            indices.push_back(base);
+            indices.push_back(i0);
+            indices.push_back(i1);
+        }
+    }
+
+    _bump_version();
+}
+
+// ============================================================================
+// TorusMesh
+// ============================================================================
+
+TorusMesh::TorusMesh() {
+    _generate_mesh();
+}
+
+void TorusMesh::set_inner_radius(float p_value) {
+    inner_radius = p_value;
+    _generate_mesh();
+}
+
+void TorusMesh::set_outer_radius(float p_value) {
+    outer_radius = p_value;
+    _generate_mesh();
+}
+
+void TorusMesh::set_ring_segments(int p_segments) {
+    ring_segments = p_segments;
+    _generate_mesh();
+}
+
+void TorusMesh::set_rings(int p_rings) {
+    rings = p_rings;
+    _generate_mesh();
+}
+
+size_t TorusMesh::get_vertex_count() const {
+    return vertices.size();
+}
+
+size_t TorusMesh::get_index_count() const {
+    return indices.size();
+}
+
+void TorusMesh::_generate_mesh() {
+    vertices.clear();
+    normals.clear();
+    indices.clear();
+
+    // Donut lying flat: centerline circle of radius R in the XZ plane, tube
+    // cross-section of radius r. Hole axis is +Y.
+    float R = (outer_radius + inner_radius) * 0.5f;
+    float r_tube = (outer_radius - inner_radius) * 0.5f;
+    if (r_tube < 0.0f) {
+        r_tube = 0.0f; // inner >= outer degenerates to a flat ring, not NaNs
+    }
+
+    for (int iu = 0; iu <= rings; ++iu) {
+        float u = iu / static_cast<float>(rings) * TAU;   // around the centerline
+        Vector3 dir(std::cos(u), 0.0f, std::sin(u));      // radial direction
+
+        for (int iv = 0; iv <= ring_segments; ++iv) {
+            float v = iv / static_cast<float>(ring_segments) * TAU; // around the tube
+            Vector3 n(dir.x * std::cos(v), std::sin(v), dir.z * std::cos(v));
+
+            vertices.push_back(Vector3(
+                    dir.x * R + r_tube * n.x,
+                    r_tube * n.y,
+                    dir.z * R + r_tube * n.z));
+            normals.push_back(n); // unit by construction
+        }
+    }
+
+    // Grid indices: same pattern as SphereMesh (both directions wrap via the
+    // duplicated seam rows)
+    for (int iu = 0; iu < rings; ++iu) {
+        for (int iv = 0; iv < ring_segments; ++iv) {
+            int first = iu * (ring_segments + 1) + iv;
+            int second = first + ring_segments + 1;
+
+            indices.push_back(first);
+            indices.push_back(second);
+            indices.push_back(first + 1);
+            indices.push_back(first + 1);
+            indices.push_back(second);
+            indices.push_back(second + 1);
+        }
+    }
+
+    _bump_version();
+}
+
 } // namespace godot

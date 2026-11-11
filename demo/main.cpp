@@ -94,6 +94,27 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     }
     p_root->add_child(spin);
 
+    // The three parametric meshes: cylinder, capsule and torus on a row
+    Ref<CylinderMesh> cylinder(new CylinderMesh());
+    MeshInstance* cyl_inst = make_mesh_instance("Cylinder", cylinder, Color::from_hsv(40.0f, 0.6f, 0.9f));
+    // Default height is 2 -> center at half height to rest on the floor
+    cyl_inst->set_position(Vector3(-4.5f, cylinder->get_height() * 0.5f, 5.0f));
+    p_root->add_child(cyl_inst);
+
+    Ref<CapsuleMesh> capsule(new CapsuleMesh());
+    MeshInstance* cap_inst = make_mesh_instance("Capsule", capsule, Color::from_hsv(120.0f, 0.5f, 0.9f));
+    // Total height is mid_height + 2 * radius (default 3) -> center at half of it
+    float capsule_total = capsule->get_mid_height() + 2.0f * capsule->get_radius();
+    cap_inst->set_position(Vector3(0.0f, capsule_total * 0.5f, 5.0f));
+    p_root->add_child(cap_inst);
+
+    Ref<TorusMesh> torus(new TorusMesh());
+    MeshInstance* tor_inst = make_mesh_instance("Torus", torus, Color::from_hsv(280.0f, 0.55f, 0.9f));
+    // The donut lies flat: lift it by the tube radius so it rests on the floor
+    float tube_radius = (torus->get_outer_radius() - torus->get_inner_radius()) * 0.5f;
+    tor_inst->set_position(Vector3(4.5f, tube_radius, 5.0f));
+    p_root->add_child(tor_inst);
+
     // A hero sphere in the middle
     Ref<SphereMesh> hero_mesh(new SphereMesh());
     hero_mesh->set_radius(1.4f);

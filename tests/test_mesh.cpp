@@ -142,6 +142,253 @@ void test_plane_mesh() {
     std::cout << "PASS" << std::endl;
 }
 
+static bool indices_in_bounds(const std::vector<int>& p_indices, size_t p_vertex_count) {
+    for (int idx : p_indices) {
+        if (idx < 0 || static_cast<size_t>(idx) >= p_vertex_count) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void test_capsule_mesh() {
+    std::cout << "Test: CapsuleMesh creation" << std::endl;
+
+    CapsuleMesh* capsule = new CapsuleMesh();
+
+    // Godot 3.6 defaults
+    if (!APPROX_EQ(capsule->get_mid_height(), 1, 0.001f) ||
+        !APPROX_EQ(capsule->get_radius(), 1, 0.001f)) {
+        std::cerr << "FAIL: Default capsule mid_height/radius incorrect" << std::endl;
+        delete capsule;
+        exit(1);
+    }
+    if (capsule->get_radial_segments() != 64 || capsule->get_rings() != 8) {
+        std::cerr << "FAIL: Default capsule segments incorrect" << std::endl;
+        delete capsule;
+        exit(1);
+    }
+
+    // Vertex grid: (rings + 1) rows x (radial_segments + 1) columns
+    size_t expected_vertices =
+            static_cast<size_t>(capsule->get_rings() + 1) *
+            static_cast<size_t>(capsule->get_radial_segments() + 1);
+    if (capsule->get_vertex_count() != expected_vertices) {
+        std::cerr << "FAIL: CapsuleMesh vertex count incorrect: "
+                  << capsule->get_vertex_count() << " != " << expected_vertices << std::endl;
+        delete capsule;
+        exit(1);
+    }
+
+    // Index count: rings * radial_segments quads, 6 indices each
+    size_t expected_indices = static_cast<size_t>(capsule->get_rings()) *
+                              static_cast<size_t>(capsule->get_radial_segments()) * 6;
+    if (capsule->get_index_count() != expected_indices) {
+        std::cerr << "FAIL: CapsuleMesh index count incorrect" << std::endl;
+        delete capsule;
+        exit(1);
+    }
+
+    // Total height == mid_height + 2 * radius (Godot's documented formula)
+    const std::vector<Vector3>& verts = capsule->get_vertices();
+    float min_y = verts[0].y, max_y = verts[0].y;
+    for (const Vector3& v : verts) {
+        if (v.y < min_y) min_y = v.y;
+        if (v.y > max_y) max_y = v.y;
+    }
+    if (!APPROX_EQ(max_y - min_y, 3.0f, 0.01f)) {
+        std::cerr << "FAIL: Capsule total height incorrect: " << (max_y - min_y) << std::endl;
+        delete capsule;
+        exit(1);
+    }
+
+    // Normals must be unit length everywhere
+    const std::vector<Vector3>& norms = capsule->get_normals();
+    for (const Vector3& n : norms) {
+        float len = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+        if (!APPROX_EQ(len, 1.0f, 0.01f)) {
+            std::cerr << "FAIL: Capsule normal not unit length: " << len << std::endl;
+            delete capsule;
+            exit(1);
+        }
+    }
+
+    if (!indices_in_bounds(capsule->get_indices(), capsule->get_vertex_count())) {
+        std::cerr << "FAIL: CapsuleMesh has out-of-range indices" << std::endl;
+        delete capsule;
+        exit(1);
+    }
+
+    // A setter must regenerate the geometry and bump the data version
+    uint32_t version_before = capsule->get_version();
+    capsule->set_mid_height(2.0f);
+    if (capsule->get_version() == version_before) {
+        std::cerr << "FAIL: CapsuleMesh set_mid_height did not regenerate" << std::endl;
+        delete capsule;
+        exit(1);
+    }
+
+    delete capsule;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_cylinder_mesh() {
+    std::cout << "Test: CylinderMesh creation" << std::endl;
+
+    CylinderMesh* cyl = new CylinderMesh();
+
+    // Godot 3.6 defaults
+    if (!APPROX_EQ(cyl->get_bottom_radius(), 1, 0.001f) ||
+        !APPROX_EQ(cyl->get_top_radius(), 1, 0.001f) ||
+        !APPROX_EQ(cyl->get_height(), 2, 0.001f)) {
+        std::cerr << "FAIL: Default cylinder radii/height incorrect" << std::endl;
+        delete cyl;
+        exit(1);
+    }
+    if (cyl->get_radial_segments() != 64 || cyl->get_rings() != 4) {
+        std::cerr << "FAIL: Default cylinder segments incorrect" << std::endl;
+        delete cyl;
+        exit(1);
+    }
+
+    // Vertices: wall (rings+1)*(radial+1) + two caps of (1 center + radial rim)
+    size_t expected_vertices = static_cast<size_t>(cyl->get_rings() + 1) *
+                                    static_cast<size_t>(cyl->get_radial_segments() + 1) +
+                               2 * static_cast<size_t>(cyl->get_radial_segments() + 1);
+    if (cyl->get_vertex_count() != expected_vertices) {
+        std::cerr << "FAIL: CylinderMesh vertex count incorrect: "
+                  << cyl->get_vertex_count() << " != " << expected_vertices << std::endl;
+        delete cyl;
+        exit(1);
+    }
+
+    // Indices: wall quads + two fan caps (radial_segments triangles each)
+    size_t expected_indices = static_cast<size_t>(cyl->get_rings()) *
+                                       static_cast<size_t>(cyl->get_radial_segments()) * 6 +
+                              2 * static_cast<size_t>(cyl->get_radial_segments()) * 3;
+    if (cyl->get_index_count() != expected_indices) {
+        std::cerr << "FAIL: CylinderMesh index count incorrect" << std::endl;
+        delete cyl;
+        exit(1);
+    }
+
+    // Straight cylinder: every vertex lies on the unit wall (r == 1), except
+    // for the two cap centers which sit on the axis at y = +/- height/2.
+    const std::vector<Vector3>& verts = cyl->get_vertices();
+    float half_height = cyl->get_height() * 0.5f;
+    for (const Vector3& v : verts) {
+        float r_horiz = std::sqrt(v.x * v.x + v.z * v.z);
+        bool on_wall = APPROX_EQ(r_horiz, 1.0f, 0.01f);
+        bool cap_center = APPROX_EQ(v.x, 0, 0.001f) && APPROX_EQ(v.z, 0, 0.001f) &&
+                          (APPROX_EQ(v.y, half_height, 0.01f) ||
+                           APPROX_EQ(v.y, -half_height, 0.01f));
+        if (!on_wall && !cap_center) {
+            std::cerr << "FAIL: Cylinder vertex off the unit wall: " << r_horiz << std::endl;
+            delete cyl;
+            exit(1);
+        }
+    }
+
+    if (!indices_in_bounds(cyl->get_indices(), cyl->get_vertex_count())) {
+        std::cerr << "FAIL: CylinderMesh has out-of-range indices" << std::endl;
+        delete cyl;
+        exit(1);
+    }
+
+    // Cone mode: a zero top radius drops the top cap (Godot-documented)
+    size_t vertices_with_caps = cyl->get_vertex_count();
+    size_t indices_with_caps = cyl->get_index_count();
+    cyl->set_top_radius(0.0f);
+    if (cyl->get_vertex_count() != vertices_with_caps - static_cast<size_t>(cyl->get_radial_segments() + 1)) {
+        std::cerr << "FAIL: Cone mode must drop exactly the top cap" << std::endl;
+        delete cyl;
+        exit(1);
+    }
+    if (cyl->get_index_count() != indices_with_caps - static_cast<size_t>(cyl->get_radial_segments()) * 3) {
+        std::cerr << "FAIL: Cone mode must drop exactly the top cap indices" << std::endl;
+        delete cyl;
+        exit(1);
+    }
+
+    delete cyl;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_torus_mesh() {
+    std::cout << "Test: TorusMesh creation" << std::endl;
+
+    TorusMesh* torus = new TorusMesh();
+
+    // Godot 3.6 defaults
+    if (!APPROX_EQ(torus->get_inner_radius(), 0.5f, 0.001f) ||
+        !APPROX_EQ(torus->get_outer_radius(), 1, 0.001f)) {
+        std::cerr << "FAIL: Default torus radii incorrect" << std::endl;
+        delete torus;
+        exit(1);
+    }
+    if (torus->get_ring_segments() != 32 || torus->get_rings() != 64) {
+        std::cerr << "FAIL: Default torus segments incorrect" << std::endl;
+        delete torus;
+        exit(1);
+    }
+
+    // Vertex grid: (rings + 1) slices x (ring_segments + 1) around the tube
+    size_t expected_vertices = static_cast<size_t>(torus->get_rings() + 1) *
+                               static_cast<size_t>(torus->get_ring_segments() + 1);
+    if (torus->get_vertex_count() != expected_vertices) {
+        std::cerr << "FAIL: TorusMesh vertex count incorrect: "
+                  << torus->get_vertex_count() << " != " << expected_vertices << std::endl;
+        delete torus;
+        exit(1);
+    }
+
+    size_t expected_indices = static_cast<size_t>(torus->get_rings()) *
+                              static_cast<size_t>(torus->get_ring_segments()) * 6;
+    if (torus->get_index_count() != expected_indices) {
+        std::cerr << "FAIL: TorusMesh index count incorrect" << std::endl;
+        delete torus;
+        exit(1);
+    }
+
+    // Geometry bounds: horizontal distance from the Y axis stays within
+    // [inner_radius, outer_radius]; y stays within +/- tube radius.
+    const std::vector<Vector3>& verts = torus->get_vertices();
+    float min_r = 1e9f, max_r = -1e9f, max_abs_y = 0.0f;
+    for (const Vector3& v : verts) {
+        float r_horiz = std::sqrt(v.x * v.x + v.z * v.z);
+        if (r_horiz < min_r) min_r = r_horiz;
+        if (r_horiz > max_r) max_r = r_horiz;
+        if (std::abs(v.y) > max_abs_y) max_abs_y = std::abs(v.y);
+    }
+    float tube_radius = (torus->get_outer_radius() - torus->get_inner_radius()) * 0.5f;
+    if (!APPROX_EQ(max_r, torus->get_outer_radius(), 0.01f) ||
+        !APPROX_EQ(min_r, torus->get_inner_radius(), 0.01f) ||
+        !APPROX_EQ(max_abs_y, tube_radius, 0.01f)) {
+        std::cerr << "FAIL: Torus bounds incorrect: r[" << min_r << ", " << max_r
+                  << "] y+/-" << max_abs_y << std::endl;
+        delete torus;
+        exit(1);
+    }
+
+    if (!indices_in_bounds(torus->get_indices(), torus->get_vertex_count())) {
+        std::cerr << "FAIL: TorusMesh has out-of-range indices" << std::endl;
+        delete torus;
+        exit(1);
+    }
+
+    // A setter must regenerate the geometry and bump the data version
+    uint32_t version_before = torus->get_version();
+    torus->set_outer_radius(2.0f);
+    if (torus->get_version() == version_before) {
+        std::cerr << "FAIL: TorusMesh set_outer_radius did not regenerate" << std::endl;
+        delete torus;
+        exit(1);
+    }
+
+    delete torus;
+    std::cout << "PASS" << std::endl;
+}
+
 void test_mesh_instance() {
     std::cout << "Test: MeshInstance" << std::endl;
 
@@ -269,6 +516,9 @@ int main() {
     test_box_mesh();
     test_sphere_mesh();
     test_plane_mesh();
+    test_capsule_mesh();
+    test_cylinder_mesh();
+    test_torus_mesh();
     test_mesh_instance();
     test_mesh_in_scene_tree();
 
