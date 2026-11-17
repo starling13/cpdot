@@ -39,6 +39,14 @@ set(LIB_SOURCES
     src/scene/viewport.cpp
     src/physics/rigid_body.cpp
     src/physics/physics_server.cpp
+    src/physics/collision_object.cpp
+    src/physics/collision_shape.cpp
+    src/physics/physics_body.cpp
+    src/physics/static_body.cpp
+    src/physics/kinematic_body.cpp
+    src/scene/light.cpp
+    src/scene/image.cpp
+    src/scene/texture.cpp
     src/render/renderer.cpp
     src/render/gl_renderer_base.cpp
     src/render/gl2_renderer.cpp
@@ -83,3 +91,11 @@ add_test(NAME TestRenderer COMMAND test_renderer)
 add_executable(test_physics tests/test_physics.cpp)
 target_link_libraries(test_physics godotpp_static ${BULLET_LIBRARIES})
 add_test(NAME TestPhysics COMMAND test_physics)
+
+add_executable(test_light tests/test_light.cpp)
+target_link_libraries(test_light godotpp_static)
+add_test(NAME TestLight COMMAND test_light)
+
+add_executable(test_texture tests/test_texture.cpp)
+target_link_libraries(test_texture godotpp_static)
+add_test(NAME TestTexture COMMAND test_texture)

@@ -33,56 +33,58 @@ void BoxMesh::_generate_mesh() {
     vertices.clear();
     normals.clear();
     indices.clear();
+    uvs.clear();
 
     float hx = size.x * 0.5f;
     float hy = size.y * 0.5f;
     float hz = size.z * 0.5f;
 
+    // Helper: push a vertex with position, normal and UV.
+    auto add_vn = [&](const Vector3& p, const Vector3& n, const Vector2& uv) {
+        vertices.push_back(p);
+        normals.push_back(n);
+        uvs.push_back(uv);
+    };
+
     // Define the 6 faces of the box
     // Each face has 4 vertices and 2 triangles (6 indices)
-    // Format: position, normal
+    // Format: position, normal, uv (each face maps to a full [0,1] square)
 
     // Front face (+Z)
-    vertices.push_back(Vector3(-hx, -hy, hz));
-    vertices.push_back(Vector3(hx, -hy, hz));
-    vertices.push_back(Vector3(hx, hy, hz));
-    vertices.push_back(Vector3(-hx, hy, hz));
-    for (int i = 0; i < 4; ++i) normals.push_back(Vector3(0, 0, 1));
+    add_vn(Vector3(-hx, -hy, hz), Vector3(0, 0, 1), Vector2(0, 0));
+    add_vn(Vector3(hx, -hy, hz), Vector3(0, 0, 1), Vector2(1, 0));
+    add_vn(Vector3(hx, hy, hz), Vector3(0, 0, 1), Vector2(1, 1));
+    add_vn(Vector3(-hx, hy, hz), Vector3(0, 0, 1), Vector2(0, 1));
 
     // Back face (-Z)
-    vertices.push_back(Vector3(-hx, -hy, -hz));
-    vertices.push_back(Vector3(-hx, hy, -hz));
-    vertices.push_back(Vector3(hx, hy, -hz));
-    vertices.push_back(Vector3(hx, -hy, -hz));
-    for (int i = 0; i < 4; ++i) normals.push_back(Vector3(0, 0, -1));
+    add_vn(Vector3(-hx, -hy, -hz), Vector3(0, 0, -1), Vector2(0, 0));
+    add_vn(Vector3(-hx, hy, -hz), Vector3(0, 0, -1), Vector2(0, 1));
+    add_vn(Vector3(hx, hy, -hz), Vector3(0, 0, -1), Vector2(1, 1));
+    add_vn(Vector3(hx, -hy, -hz), Vector3(0, 0, -1), Vector2(1, 0));
 
     // Top face (+Y)
-    vertices.push_back(Vector3(-hx, hy, -hz));
-    vertices.push_back(Vector3(-hx, hy, hz));
-    vertices.push_back(Vector3(hx, hy, hz));
-    vertices.push_back(Vector3(hx, hy, -hz));
-    for (int i = 0; i < 4; ++i) normals.push_back(Vector3(0, 1, 0));
+    add_vn(Vector3(-hx, hy, -hz), Vector3(0, 1, 0), Vector2(0, 0));
+    add_vn(Vector3(-hx, hy, hz), Vector3(0, 1, 0), Vector2(0, 1));
+    add_vn(Vector3(hx, hy, hz), Vector3(0, 1, 0), Vector2(1, 1));
+    add_vn(Vector3(hx, hy, -hz), Vector3(0, 1, 0), Vector2(1, 0));
 
     // Bottom face (-Y)
-    vertices.push_back(Vector3(-hx, -hy, -hz));
-    vertices.push_back(Vector3(hx, -hy, -hz));
-    vertices.push_back(Vector3(hx, -hy, hz));
-    vertices.push_back(Vector3(-hx, -hy, hz));
-    for (int i = 0; i < 4; ++i) normals.push_back(Vector3(0, -1, 0));
+    add_vn(Vector3(-hx, -hy, -hz), Vector3(0, -1, 0), Vector2(0, 0));
+    add_vn(Vector3(hx, -hy, -hz), Vector3(0, -1, 0), Vector2(1, 0));
+    add_vn(Vector3(hx, -hy, hz), Vector3(0, -1, 0), Vector2(1, 1));
+    add_vn(Vector3(-hx, -hy, hz), Vector3(0, -1, 0), Vector2(0, 1));
 
     // Right face (+X)
-    vertices.push_back(Vector3(hx, -hy, -hz));
-    vertices.push_back(Vector3(hx, hy, -hz));
-    vertices.push_back(Vector3(hx, hy, hz));
-    vertices.push_back(Vector3(hx, -hy, hz));
-    for (int i = 0; i < 4; ++i) normals.push_back(Vector3(1, 0, 0));
+    add_vn(Vector3(hx, -hy, -hz), Vector3(1, 0, 0), Vector2(0, 0));
+    add_vn(Vector3(hx, hy, -hz), Vector3(1, 0, 0), Vector2(0, 1));
+    add_vn(Vector3(hx, hy, hz), Vector3(1, 0, 0), Vector2(1, 1));
+    add_vn(Vector3(hx, -hy, hz), Vector3(1, 0, 0), Vector2(1, 0));
 
     // Left face (-X)
-    vertices.push_back(Vector3(-hx, -hy, -hz));
-    vertices.push_back(Vector3(-hx, -hy, hz));
-    vertices.push_back(Vector3(-hx, hy, hz));
-    vertices.push_back(Vector3(-hx, hy, -hz));
-    for (int i = 0; i < 4; ++i) normals.push_back(Vector3(-1, 0, 0));
+    add_vn(Vector3(-hx, -hy, -hz), Vector3(-1, 0, 0), Vector2(0, 0));
+    add_vn(Vector3(-hx, -hy, hz), Vector3(-1, 0, 0), Vector2(0, 1));
+    add_vn(Vector3(-hx, hy, hz), Vector3(-1, 0, 0), Vector2(1, 1));
+    add_vn(Vector3(-hx, hy, -hz), Vector3(-1, 0, 0), Vector2(1, 0));
 
     // Generate indices for each face
     int base_idx = 0;
@@ -140,6 +142,7 @@ void SphereMesh::_generate_mesh() {
     vertices.clear();
     normals.clear();
     indices.clear();
+    uvs.clear();
 
     float y_start = std::cos(openness);
     float y_end = -1.0f;
@@ -158,6 +161,9 @@ void SphereMesh::_generate_mesh() {
 
             vertices.push_back(Vector3(x, y, z) * radius);
             normals.push_back(Vector3(x, y, z)); // Normal is the same as position for unit sphere
+            // UV: u wraps around the pole (phi), v goes from top to bottom (theta).
+            uvs.push_back(Vector2(ix / static_cast<float>(phi_segments),
+                                  iy / static_cast<float>(theta_segments)));
         }
     }
 
@@ -210,6 +216,7 @@ void PlaneMesh::_generate_mesh() {
     vertices.clear();
     normals.clear();
     indices.clear();
+    uvs.clear();
 
     float hw = size.x * 0.5f;
     float hd = size.y * 0.5f;
@@ -228,6 +235,9 @@ void PlaneMesh::_generate_mesh() {
 
             vertices.push_back(Vector3(x, 0, z));
             normals.push_back(Vector3(0, 1, 0)); // All normals point up (+Y)
+            // UV: u across width, v across depth, mapped to [0,1].
+            uvs.push_back(Vector2(ix / static_cast<float>(tessellation.x),
+                                  iy / static_cast<float>(tessellation.y)));
         }
     }
 
@@ -290,6 +300,7 @@ void CapsuleMesh::_generate_mesh() {
     vertices.clear();
     normals.clear();
     indices.clear();
+    uvs.clear();
 
     // Surface of revolution around Y: hemispherical ends + cylindrical middle.
     // The `rings` latitude rows are spread uniformly along the total height,
@@ -325,6 +336,9 @@ void CapsuleMesh::_generate_mesh() {
             vertices.push_back(Vector3(row_radius * c, y, row_radius * s));
             normals.push_back(
                     Vector3(c * (row_radius / radius), ny, s * (row_radius / radius)));
+            // UV: u wraps around (a), v goes along the height (iy).
+            uvs.push_back(Vector2(ix / static_cast<float>(radial_segments),
+                                  iy / static_cast<float>(rings)));
         }
     }
 
@@ -391,6 +405,7 @@ void CylinderMesh::_generate_mesh() {
     vertices.clear();
     normals.clear();
     indices.clear();
+    uvs.clear();
 
     float half_h = height * 0.5f;
     float slope = (top_radius - bottom_radius) / height; // dr/dy of the side wall
@@ -409,6 +424,9 @@ void CylinderMesh::_generate_mesh() {
             vertices.push_back(Vector3(r_row * c, y, r_row * s));
             float inv_len = 1.0f / std::sqrt(1.0f + slope * slope);
             normals.push_back(Vector3(c * inv_len, -slope * inv_len, s * inv_len));
+            // UV: u wraps around (a), v goes along the height (iy).
+            uvs.push_back(Vector2(ix / static_cast<float>(radial_segments),
+                                  iy / static_cast<float>(rings)));
         }
     }
 
@@ -433,11 +451,14 @@ void CylinderMesh::_generate_mesh() {
         int base = static_cast<int>(vertices.size());
         vertices.push_back(Vector3(0.0f, half_h, 0.0f));
         normals.push_back(Vector3(0.0f, 1.0f, 0.0f));
+        uvs.push_back(Vector2(0.5f, 0.5f)); // cap center
         for (int ix = 0; ix < radial_segments; ++ix) {
             float a = ix / static_cast<float>(radial_segments) * TAU;
             vertices.push_back(
                     Vector3(top_radius * std::cos(a), half_h, top_radius * std::sin(a)));
             normals.push_back(Vector3(0.0f, 1.0f, 0.0f));
+            // Polar UV: center (0.5,0.5), rim on the unit circle.
+            uvs.push_back(Vector2(0.5f + 0.5f * std::cos(a), 0.5f + 0.5f * std::sin(a)));
         }
         for (int ix = 0; ix < radial_segments; ++ix) {
             int i0 = base + 1 + ix;
@@ -453,11 +474,14 @@ void CylinderMesh::_generate_mesh() {
         int base = static_cast<int>(vertices.size());
         vertices.push_back(Vector3(0.0f, -half_h, 0.0f));
         normals.push_back(Vector3(0.0f, -1.0f, 0.0f));
+        uvs.push_back(Vector2(0.5f, 0.5f)); // cap center
         for (int ix = 0; ix < radial_segments; ++ix) {
             float a = ix / static_cast<float>(radial_segments) * TAU;
             vertices.push_back(
                     Vector3(bottom_radius * std::cos(a), -half_h, bottom_radius * std::sin(a)));
             normals.push_back(Vector3(0.0f, -1.0f, 0.0f));
+            // Polar UV: center (0.5,0.5), rim on the unit circle.
+            uvs.push_back(Vector2(0.5f + 0.5f * std::cos(a), 0.5f + 0.5f * std::sin(a)));
         }
         for (int ix = 0; ix < radial_segments; ++ix) {
             int i0 = base + 1 + ix;
@@ -511,6 +535,7 @@ void TorusMesh::_generate_mesh() {
     vertices.clear();
     normals.clear();
     indices.clear();
+    uvs.clear();
 
     // Donut lying flat: centerline circle of radius R in the XZ plane, tube
     // cross-section of radius r. Hole axis is +Y.
@@ -533,6 +558,9 @@ void TorusMesh::_generate_mesh() {
                     r_tube * n.y,
                     dir.z * R + r_tube * n.z));
             normals.push_back(n); // unit by construction
+            // UV: u around the centerline, v around the tube.
+            uvs.push_back(Vector2(iu / static_cast<float>(rings),
+                                  iv / static_cast<float>(ring_segments)));
         }
     }
 

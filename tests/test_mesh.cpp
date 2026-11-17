@@ -509,6 +509,107 @@ void test_mesh_in_scene_tree() {
     std::cout << "PASS" << std::endl;
 }
 
+// Check that a mesh's UV list matches its vertex count and (optionally) that
+// every UV lies within [0,1] (with a small tolerance for float noise).
+static bool uvs_match_vertices_and_in_range(const Mesh* p_mesh, bool p_check_range) {
+    const std::vector<Vector2>& uvs = p_mesh->get_uvs();
+    if (uvs.size() != p_mesh->get_vertex_count()) {
+        std::cerr << "FAIL: UV count (" << uvs.size() << ") != vertex count ("
+                  << p_mesh->get_vertex_count() << ") for "
+                  << p_mesh->get_class_name().utf8() << std::endl;
+        return false;
+    }
+    if (p_check_range) {
+        for (const Vector2& uv : uvs) {
+            if (uv.x < -0.001f || uv.x > 1.001f || uv.y < -0.001f || uv.y > 1.001f) {
+                std::cerr << "FAIL: UV out of [0,1] in " << p_mesh->get_class_name().utf8()
+                          << ": (" << uv.x << ", " << uv.y << ")" << std::endl;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void test_mesh_uvs() {
+    std::cout << "Test: Mesh UV coordinates" << std::endl;
+
+    // Box: 24 UVs; every UV sits on a [0,1] face corner (each face is a full
+    // [0,1] square), so x and y are exactly 0 or 1.
+    BoxMesh* box = new BoxMesh();
+    if (!uvs_match_vertices_and_in_range(box, true)) {
+        delete box;
+        exit(1);
+    }
+    const std::vector<Vector2>& box_uvs = box->get_uvs();
+    for (const Vector2& uv : box_uvs) {
+        if (!(uv.x == 0.0f || uv.x == 1.0f) || !(uv.y == 0.0f || uv.y == 1.0f)) {
+            std::cerr << "FAIL: BoxMesh UV not on a face corner: ("
+                      << uv.x << ", " << uv.y << ")" << std::endl;
+            delete box;
+            exit(1);
+        }
+    }
+    delete box;
+
+    // Sphere: u wraps the pole [0,1], v runs pole-to-pole [0,1]; count == vertices.
+    SphereMesh* sphere = new SphereMesh();
+    if (!uvs_match_vertices_and_in_range(sphere, true)) {
+        delete sphere;
+        exit(1);
+    }
+    delete sphere;
+
+    // Plane: u/v in [0,1], count == vertices.
+    PlaneMesh* plane = new PlaneMesh();
+    if (!uvs_match_vertices_and_in_range(plane, true)) {
+        delete plane;
+        exit(1);
+    }
+    delete plane;
+
+    // Capsule: u/v in [0,1], count == vertices.
+    CapsuleMesh* capsule = new CapsuleMesh();
+    if (!uvs_match_vertices_and_in_range(capsule, true)) {
+        delete capsule;
+        exit(1);
+    }
+    delete capsule;
+
+    // Cylinder: count == vertices, in [0,1]. Each of the two caps uses polar
+    // UVs with a center exactly at (0.5, 0.5); verify both cap centers are
+    // present (>= 2, since a wall vertex can also land on that point).
+    CylinderMesh* cyl = new CylinderMesh();
+    if (!uvs_match_vertices_and_in_range(cyl, true)) {
+        delete cyl;
+        exit(1);
+    }
+    const std::vector<Vector2>& cyl_uvs = cyl->get_uvs();
+    int centers = 0;
+    for (const Vector2& uv : cyl_uvs) {
+        if (APPROX_EQ(uv.x, 0.5f, 0.001f) && APPROX_EQ(uv.y, 0.5f, 0.001f)) {
+            ++centers;
+        }
+    }
+    if (centers < 2) {
+        std::cerr << "FAIL: CylinderMesh must have at least 2 cap centers at (0.5, 0.5), got "
+                  << centers << std::endl;
+        delete cyl;
+        exit(1);
+    }
+    delete cyl;
+
+    // Torus: u/v in [0,1], count == vertices.
+    TorusMesh* torus = new TorusMesh();
+    if (!uvs_match_vertices_and_in_range(torus, true)) {
+        delete torus;
+        exit(1);
+    }
+    delete torus;
+
+    std::cout << "PASS" << std::endl;
+}
+
 int main() {
     std::cout << "=== GodotPP Mesh Tests ===" << std::endl;
     std::cout << std::endl;
@@ -521,6 +622,7 @@ int main() {
     test_torus_mesh();
     test_mesh_instance();
     test_mesh_in_scene_tree();
+    test_mesh_uvs();
 
     std::cout << std::endl;
     std::cout << "All tests passed!" << std::endl;

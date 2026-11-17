@@ -1,4 +1,5 @@
-// Physics layer tests (PhysicsServer over Bullet, RigidBody nodes).
+// Physics layer tests (PhysicsServer over Bullet, StaticBody/KinematicBody/
+// RigidBody nodes and CollisionShape children).
 //
 // Everything here is deterministic: the world is stepped in exact 1/60 s fixed
 // steps (one advance() call per step), no randomness anywhere. The settle tests
@@ -12,6 +13,9 @@
 
 #include "godotpp/physics/shape.hpp"
 #include "godotpp/physics/rigid_body.hpp"
+#include "godotpp/physics/static_body.hpp"
+#include "godotpp/physics/kinematic_body.hpp"
+#include "godotpp/physics/collision_shape.hpp"
 #include "godotpp/physics/physics_server.hpp"
 #include "godotpp/scene/viewport.hpp"
 
@@ -31,10 +35,9 @@ static void run_steps(int p_n) {
 }
 
 // A static floor whose top surface sits exactly at y = 0.
-static RigidBody* make_floor(Viewport* p_root) {
-    RigidBody* floor = new RigidBody();
+static StaticBody* make_floor(Viewport* p_root) {
+    StaticBody* floor = new StaticBody();
     floor->set_name("Floor");
-    floor->set_mode(RigidBody::MODE_STATIC);
 
     Ref<BoxShape> shape(new BoxShape());
     shape->set_extents(Vector3(10.0f, 0.5f, 10.0f)); // full size 20 x 1 x 20
@@ -102,14 +105,15 @@ void test_shape_defaults() {
     std::cout << "PASS" << std::endl;
 }
 
-void test_rigidbody_defaults() {
-    std::cout << "Test: RigidBody defaults and properties" << std::endl;
+void test_body_defaults() {
+    std::cout << "Test: Body defaults and class hierarchy" << std::endl;
 
+    // RigidBody is always the simulated (dynamic) body.
     RigidBody* body = new RigidBody();
-    if (body->get_mode() != RigidBody::MODE_RIGID_BODY ||
+    if (!body->is_dynamic() ||
         !APPROX_EQ(body->get_mass(), 1.0f, 0.001f) ||
         !body->get_shape().is_null()) {
-        std::cerr << "FAIL: RigidBody defaults must be dynamic mode, mass 1.0, no shape" << std::endl;
+        std::cerr << "FAIL: RigidBody defaults must be dynamic, mass 1.0, no shape" << std::endl;
         delete body;
         exit(1);
     }
@@ -119,12 +123,23 @@ void test_rigidbody_defaults() {
         exit(1);
     }
 
-    body->set_mode(RigidBody::MODE_KINEMATIC);
-    if (body->get_mode() != RigidBody::MODE_KINEMATIC) {
-        std::cerr << "FAIL: set_mode didn't work" << std::endl;
-        delete body;
+    // StaticBody and KinematicBody are never simulated.
+    StaticBody* static_body = new StaticBody();
+    KinematicBody* kinematic = new KinematicBody();
+    if (static_body->is_dynamic() || kinematic->is_dynamic()) {
+        std::cerr << "FAIL: StaticBody and KinematicBody must not be dynamic" << std::endl;
+        delete static_body;
+        delete kinematic;
         exit(1);
     }
+    if (static_body->get_class_name() != String("StaticBody") ||
+        kinematic->get_class_name() != String("KinematicBody")) {
+        std::cerr << "FAIL: StaticBody/KinematicBody class names incorrect" << std::endl;
+        delete static_body;
+        delete kinematic;
+        exit(1);
+    }
+
     body->set_mass(3.5f);
     if (!APPROX_EQ(body->get_mass(), 3.5f, 0.001f)) {
         std::cerr << "FAIL: set_mass didn't work" << std::endl;
@@ -140,15 +155,9 @@ void test_rigidbody_defaults() {
         exit(1);
     }
 
-    // The Godot 3.x mode values are 0/1/2 in this order.
-    if (RigidBody::MODE_RIGID_BODY != 0 || RigidBody::MODE_KINEMATIC != 1 ||
-        RigidBody::MODE_STATIC != 2) {
-        std::cerr << "FAIL: Mode enum values must match Godot (0, 1, 2)" << std::endl;
-        delete body;
-        exit(1);
-    }
-
     delete body;
+    delete static_body;
+    delete kinematic;
     std::cout << "PASS" << std::endl;
 }
 
@@ -160,9 +169,8 @@ void test_static_body_ignores_gravity() {
     tree->set_root(vp);
     make_floor(vp);
 
-    RigidBody* rock = new RigidBody();
+    StaticBody* rock = new StaticBody();
     rock->set_name("Rock");
-    rock->set_mode(RigidBody::MODE_STATIC);
     Ref<SphereShape> shape(new SphereShape());
     shape->set_radius(1.0f);
     rock->set_shape(shape);
@@ -195,9 +203,8 @@ void test_kinematic_body_ignores_gravity() {
     tree->set_root(vp);
     make_floor(vp);
 
-    RigidBody* mover = new RigidBody();
+    KinematicBody* mover = new KinematicBody();
     mover->set_name("Mover");
-    mover->set_mode(RigidBody::MODE_KINEMATIC);
     Ref<SphereShape> shape(new SphereShape());
     shape->set_radius(0.5f);
     mover->set_shape(shape);
@@ -242,7 +249,6 @@ void test_dynamic_sphere_falls_and_settles() {
 
     RigidBody* ball = new RigidBody();
     ball->set_name("Ball");
-    ball->set_mode(RigidBody::MODE_RIGID_BODY);
     ball->set_mass(1.0f);
     Ref<SphereShape> shape(new SphereShape());
     shape->set_radius(0.5f); // resting center must be at y = 0.5
@@ -296,7 +302,6 @@ void test_dynamic_box_keeps_orientation_without_drift() {
 
     RigidBody* box_body = new RigidBody();
     box_body->set_name("Box");
-    box_body->set_mode(RigidBody::MODE_RIGID_BODY);
     box_body->set_mass(1.0f);
     Ref<BoxShape> shape(new BoxShape());
     shape->set_extents(Vector3(0.5f, 0.5f, 0.5f)); // resting center at y = 0.5
@@ -343,8 +348,8 @@ void test_dynamic_box_keeps_orientation_without_drift() {
     std::cout << "PASS" << std::endl;
 }
 
-void test_mode_change_takes_effect() {
-    std::cout << "Test: Changing mode from static to dynamic rebuilds the body" << std::endl;
+void test_body_rebuild_on_shape_change() {
+    std::cout << "Test: Changing the collision shape rebuilds the Bullet body" << std::endl;
 
     SceneTree* tree = SceneTree::get_singleton();
     Viewport* vp = new Viewport();
@@ -353,29 +358,82 @@ void test_mode_change_takes_effect() {
 
     RigidBody* flipper = new RigidBody();
     flipper->set_name("Flipper");
-    flipper->set_mode(RigidBody::MODE_STATIC);
+    flipper->set_mass(1.0f);
     Ref<SphereShape> shape(new SphereShape());
-    shape->set_radius(0.5f);
+    shape->set_radius(0.5f); // resting center at y = 0.5
     flipper->set_shape(shape);
     flipper->set_position(Vector3(0.0f, 2.0f, 0.0f));
     vp->add_child(flipper);
 
-    run_steps(30); // still static: must not have moved
-    if (!APPROX_EQ(flipper->get_global_position().y, 2.0f, 0.001f)) {
-        std::cerr << "FAIL: body in static mode must stay put before the switch" << std::endl;
+    // Settle with the small shape.
+    run_steps(30 * 4);
+    if (!APPROX_EQ(flipper->get_global_position().y, 0.5f, 0.1f)) {
+        std::cerr << "FAIL: body must settle at y=0.5 with radius 0.5, got y="
+                  << flipper->get_global_position().y << std::endl;
         tree->set_root(nullptr);
         delete vp;
         exit(1);
     }
 
-    // Switch to dynamic while in the tree: the server must rebuild the Bullet
-    // body (zero mass -> real mass + inertia) on its next advance.
-    flipper->set_mode(RigidBody::MODE_RIGID_BODY);
-    run_steps(30 * 4); // two seconds: fall from 2 m and settle at y = 0.5
+    // Swap in a larger shape: the server must rebuild the Bullet body with the
+    // new shape (and recompute its inertia) on its next advance. The resting
+    // center moves from y=0.5 to y=1.0.
+    Ref<SphereShape> big_shape(new SphereShape());
+    big_shape->set_radius(1.0f);
+    flipper->set_shape(big_shape);
+    flipper->set_position(Vector3(0.0f, 2.0f, 0.0f)); // reposition to fall cleanly
+    run_steps(30 * 4); // two seconds: fall from 2 m and settle at y = 1.0
 
     Vector3 p = flipper->get_global_position();
-    if (!APPROX_EQ(p.y, 0.5f, 0.1f)) {
-        std::cerr << "FAIL: body must start falling after switching to dynamic mode, got y="
+    if (!APPROX_EQ(p.y, 1.0f, 0.1f)) {
+        std::cerr << "FAIL: body must rest at y=1.0 after the shape change, got y=" << p.y << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    tree->set_root(nullptr);
+    delete vp;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_collision_shape_node_offset() {
+    std::cout << "Test: CollisionShape child node provides an offset collision shape" << std::endl;
+
+    SceneTree* tree = SceneTree::get_singleton();
+    Viewport* vp = new Viewport();
+    tree->set_root(vp);
+
+    // A StaticBody with NO primary shape, but a CollisionShape child holding a
+    // sphere centered at (0, 1, 0). The collision surface's top is at y = 2.
+    StaticBody* pillar = new StaticBody();
+    pillar->set_name("Pillar");
+    pillar->set_position(Vector3(0.0f, 0.0f, 0.0f));
+    vp->add_child(pillar);
+
+    CollisionShape* cs = new CollisionShape();
+    cs->set_name("Top");
+    Ref<SphereShape> shape(new SphereShape());
+    shape->set_radius(1.0f);
+    cs->set_shape(shape);
+    cs->set_position(Vector3(0.0f, 1.0f, 0.0f)); // offset up by 1 -> top at y=2
+    pillar->add_child(cs);
+
+    // Drop a ball on top; it must rest with center at y = 2 + 0.5 = 2.5.
+    RigidBody* ball = new RigidBody();
+    ball->set_name("Ball");
+    ball->set_mass(1.0f);
+    Ref<SphereShape> ball_shape(new SphereShape());
+    ball_shape->set_radius(0.5f);
+    ball->set_shape(ball_shape);
+    ball->set_position(Vector3(0.0f, 5.0f, 0.0f));
+    vp->add_child(ball);
+
+    run_steps(30 * 6); // settle
+
+    Vector3 p = ball->get_global_position();
+    if (!APPROX_EQ(p.y, 2.5f, 0.1f)) {
+        std::cerr << "FAIL: ball must rest on the offset CollisionShape at y=2.5, got y="
                   << p.y << std::endl;
         tree->set_root(nullptr);
         delete vp;
@@ -418,13 +476,14 @@ int main() {
     std::cout << std::endl;
 
     test_shape_defaults();
-    test_rigidbody_defaults();
+    test_body_defaults();
     test_server_basics();
     test_static_body_ignores_gravity();
     test_kinematic_body_ignores_gravity();
     test_dynamic_sphere_falls_and_settles();
     test_dynamic_box_keeps_orientation_without_drift();
-    test_mode_change_takes_effect();
+    test_body_rebuild_on_shape_change();
+    test_collision_shape_node_offset();
 
     // Release the Bullet world and any leftover bodies before exiting.
     server()->shutdown();

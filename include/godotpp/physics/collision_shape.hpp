@@ -1,0 +1,44 @@
+#ifndef GODOTPP_COLLISION_SHAPE_HPP
+#define GODOTPP_COLLISION_SHAPE_HPP
+
+#include "godotpp/physics/collision_object.hpp"
+
+namespace godot {
+
+// CollisionShape - a node that holds a collision Shape resource (Godot 3.x:
+// scene/3d/collision_shape.h). It is normally added as a child of a PhysicsBody
+// (RigidBody / StaticBody / KinematicBody). While it is in the tree it registers
+// itself as a shape owner of its CollisionObject parent, so the physics server
+// picks up the shape automatically. The node's own transform is the shape's
+// local offset/rotation relative to the body.
+class CollisionShape : public CollisionObject {
+public:
+    CollisionShape() = default;
+    virtual ~CollisionShape() = default;
+
+    String get_class_name() const override { return "CollisionShape"; }
+
+    // The collision shape resource (Godot property "shape").
+    void set_shape(const Ref<Shape>& p_shape) { shape = p_shape; }
+    Ref<Shape> get_shape() const { return shape; }
+
+    // Whether this shape's collision is enabled (Godot property "disabled").
+    void set_disabled(bool p_disabled) { disabled = p_disabled; }
+    bool is_disabled() const { return disabled; }
+
+protected:
+    void _enter_tree() override;
+    void _exit_tree() override;
+
+private:
+    Ref<Shape> shape;
+    bool disabled{false};
+
+    // The shape-owner id this node registered with its parent (or -1 if not
+    // attached to a CollisionObject parent).
+    int parent_owner_id{-1};
+};
+
+} // namespace godot
+
+#endif // GODOTPP_COLLISION_SHAPE_HPP

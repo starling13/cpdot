@@ -4,6 +4,7 @@
 #include "godotpp/core/math.hpp"
 
 #include <list>
+#include <vector>
 
 // Forward declarations so this header stays free of Bullet includes (the public
 // server API never leaks full backend types). This system's libbullet-dev
@@ -16,20 +17,32 @@ class btDiscreteDynamicsWorld;
 
 namespace godot {
 
-class RigidBody;
+class PhysicsBody;
 
-// PhysicsServer - the physics backend singleton (Godot 3.x: servers/physics_server.h).
+// RaycastResult - the outcome of a world-space raycast (Godot's
+// RaycastResult, simplified to the fields the engine needs).
+struct RaycastResult {
+    bool hit{false};
+    Vector3 position{Vector3::ZERO};   // world-space hit point
+    Vector3 normal{Vector3::ZERO};     // world-space contact normal
+    float distance{0.0f};              // distance from origin to hit point
+    int object_id{-1};                 // index of the body hit (-1 = none)
+};
+
+// PhysicsServer - the physics backend singleton (Godot 3.x:
+// servers/physics_server.h).
 //
-// Owns a Bullet btDiscreteDynamicsWorld. RigidBody nodes register when they enter
-// the tree and unregister when they leave it; while registered, the server keeps
-// each node's Bullet body in sync with its mode/mass/shape properties (a changed
-// property rebuilds the body on the next advance(), preserving its position).
+// Owns a Bullet btDiscreteDynamicsWorld. PhysicsBody nodes (RigidBody,
+// StaticBody, KinematicBody) register when they enter the tree and unregister
+// when they leave it; while registered, the server keeps each node's Bullet
+// body in sync with its mass/shape properties (a changed property rebuilds the
+// body on the next advance(), preserving its position).
 //
-// Call advance() once per frame with the real delta time: internally the world is
-// stepped in fixed 1/60 s increments (accumulator), so results don't depend on the
-// frame rate. Dynamic bodies are written back to their nodes after each step; for
-// kinematic and static bodies the node's transform is copied into the body instead,
-// matching Godot's behavior for those modes.
+// Call advance() once per frame with the real delta time: internally the world
+// is stepped in fixed 1/60 s increments (accumulator), so results don't depend
+// on the frame rate. Dynamic bodies are written back to their nodes after each
+// step; for kinematic and static bodies the node's transform is copied into the
+// body instead, matching Godot's behavior for those modes.
 class PhysicsServer {
 public:
     static PhysicsServer* get_singleton();
@@ -53,9 +66,17 @@ public:
     // server is unusable afterwards (re-advance recreates an empty world).
     void shutdown();
 
-    // RigidBody lifecycle hooks - called by RigidBody::_enter_tree/_exit_tree, not part of the app-facing API.
-    void register_body(RigidBody* p_node);
-    void unregister_body(RigidBody* p_node);
+    // RigidBody lifecycle hooks - called by PhysicsBody::_enter_tree/_exit_tree,
+    // not part of the app-facing API.
+    void register_body(PhysicsBody* p_node);
+    void unregister_body(PhysicsBody* p_node);
+
+    // World-space raycast from p_from to p_to, excluding the body that owns
+    // p_from (if it is a registered body). Used by KinematicBody's is_on_*
+    // queries. p_mask filters which collision layers count as a hit (bit 0 =
+    // layer 1).
+    RaycastResult raycast(const Vector3& p_from, const Vector3& p_to,
+                          int p_mask = 0xFFFFFFFF, const PhysicsBody* p_exclude = nullptr) const;
 
 private:
     PhysicsServer();

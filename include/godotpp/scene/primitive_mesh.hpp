@@ -30,6 +30,7 @@ public:
     const std::vector<Vector3>& get_vertices() const override { return vertices; }
     const std::vector<Vector3>& get_normals() const override { return normals; }
     const std::vector<int>& get_indices() const override { return indices; }
+    const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
     Vector3 size{1.0f, 1.0f, 1.0f};
@@ -38,6 +39,7 @@ private:
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
     std::vector<int> indices;
+    std::vector<Vector2> uvs;
 
     void _generate_mesh();
 };
@@ -74,6 +76,7 @@ public:
     const std::vector<Vector3>& get_vertices() const override { return vertices; }
     const std::vector<Vector3>& get_normals() const override { return normals; }
     const std::vector<int>& get_indices() const override { return indices; }
+    const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
     float radius{1.0f};
@@ -84,6 +87,7 @@ private:
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
     std::vector<int> indices;
+    std::vector<Vector2> uvs;
 
     void _generate_mesh();
 };
@@ -113,6 +117,7 @@ public:
     const std::vector<Vector3>& get_vertices() const override { return vertices; }
     const std::vector<Vector3>& get_normals() const override { return normals; }
     const std::vector<int>& get_indices() const override { return indices; }
+    const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
     Vector2 size{1.0f, 1.0f};
@@ -121,6 +126,7 @@ private:
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
     std::vector<int> indices;
+    std::vector<Vector2> uvs;
 
     void _generate_mesh();
 };
@@ -159,6 +165,7 @@ public:
     const std::vector<Vector3>& get_vertices() const override { return vertices; }
     const std::vector<Vector3>& get_normals() const override { return normals; }
     const std::vector<int>& get_indices() const override { return indices; }
+    const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
     float mid_height{1.0f};
@@ -169,6 +176,7 @@ private:
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
     std::vector<int> indices;
+    std::vector<Vector2> uvs;
 
     void _generate_mesh();
 };
@@ -210,6 +218,7 @@ public:
     const std::vector<Vector3>& get_vertices() const override { return vertices; }
     const std::vector<Vector3>& get_normals() const override { return normals; }
     const std::vector<int>& get_indices() const override { return indices; }
+    const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
     float bottom_radius{1.0f};
@@ -221,6 +230,7 @@ private:
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
     std::vector<int> indices;
+    std::vector<Vector2> uvs;
 
     void _generate_mesh();
 };
@@ -258,6 +268,7 @@ public:
     const std::vector<Vector3>& get_vertices() const override { return vertices; }
     const std::vector<Vector3>& get_normals() const override { return normals; }
     const std::vector<int>& get_indices() const override { return indices; }
+    const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
     float inner_radius{0.5f};
@@ -268,6 +279,7 @@ private:
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
     std::vector<int> indices;
+    std::vector<Vector2> uvs;
 
     void _generate_mesh();
 };

@@ -1,8 +1,12 @@
 #include "godotpp/physics/physics_server.hpp"
 #include "godotpp/physics/rigid_body.hpp"
+#include "godotpp/physics/static_body.hpp"
+#include "godotpp/physics/kinematic_body.hpp"
 
 // Bullet's umbrella header: LinearMath + Collision + Dynamics (world, bodies,
 // shapes, broadphase). The only file in the project that sees Bullet types.
+// (The umbrella already pulls in the collision shapes, including the compound
+// shape used below.)
 #include <bullet/btBulletDynamicsCommon.h>
 
 #include <algorithm>
@@ -11,14 +15,14 @@
 namespace godot {
 
 struct PhysicsServer::BodyState {
-    RigidBody* node{nullptr};
+    PhysicsBody* node{nullptr};
     btRigidBody* body{nullptr};
 
     // Parameters used to build `body`; advance() rebuilds the body when any of
-    // them diverges from the node's current properties.
-    int built_mode{-1};
+    // them diverge from the node's current properties.
+    bool built_dynamic{false};
     float built_mass{-1.0f};
-    Ref<Shape> built_shape;
+    std::vector<ShapeEntry> built_shapes;
 };
 
 // ---------------------------------------------------------------------------
@@ -48,7 +52,7 @@ static Transform3D from_bullet_transform(const btTransform& p_xf) {
 }
 
 // ---------------------------------------------------------------------------
-// Body (re)creation
+// Shape conversion (our Shape resources -> Bullet shapes)
 // ---------------------------------------------------------------------------
 
 static btCollisionShape* make_collision_shape(const Shape* p_shape) {
@@ -75,12 +79,60 @@ static btCollisionShape* make_collision_shape(const Shape* p_shape) {
     return nullptr; // unknown shape type: the body simply has no collision shape
 }
 
-static float mass_for_mode(const RigidBody* p_node) {
-    if (p_node->get_mode() == RigidBody::MODE_RIGID_BODY) {
-        return std::max(p_node->get_mass(), 0.0f); // negative masses are meaningless; clamp like Godot
+// Build a Bullet collision shape from a list of (shape, local_transform) entries.
+// A single shape at the identity transform is used directly (fast path); anything
+// else is wrapped in a compound shape with each shape offset by its transform.
+static btCollisionShape* build_body_shape(const std::vector<ShapeEntry>& p_entries) {
+    if (p_entries.empty()) {
+        return nullptr;
     }
-    return 0.0f; // kinematic and static bodies always have zero mass in Bullet
+    if (p_entries.size() == 1) {
+        const Shape* shape = p_entries[0].shape.get_ptr();
+        if (!shape) {
+            return nullptr;
+        }
+        if (p_entries[0].transform == Transform3D::identity()) {
+            return make_collision_shape(shape);
+        }
+    }
+    // Compound (multiple shapes, or a single offset shape).
+    // Bullet 3.24+ names the class btCompoundShape (the old btCompoundCollisionShape
+    // name was dropped) and exposes addChildShape (not addShape).
+    btCompoundShape* compound = new btCompoundShape();
+    for (const auto& e : p_entries) {
+        const Shape* shape = e.shape.get_ptr();
+        if (!shape) {
+            continue;
+        }
+        btCollisionShape* s = make_collision_shape(shape);
+        if (s) {
+            compound->addChildShape(to_bullet_transform(e.transform), s);
+        }
+    }
+    return compound;
 }
+
+// Does the current set of shapes differ from the stored (built) set?
+static bool shapes_changed(const std::vector<ShapeEntry>& p_built,
+                           const std::vector<ShapeEntry>& p_current) {
+    if (p_built.size() != p_current.size()) {
+        return true;
+    }
+    for (size_t i = 0; i < p_current.size(); ++i) {
+        if (p_built[i].shape.get_ptr() != p_current[i].shape.get_ptr()) {
+            return true;
+        }
+        // A moved/rotated CollisionShape changes the shape's local offset.
+        if (!(p_built[i].transform.origin == p_current[i].transform.origin)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
+// Body (re)creation
+// ---------------------------------------------------------------------------
 
 void PhysicsServer::free_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world) {
     if (!p_s.body) {
@@ -92,35 +144,42 @@ void PhysicsServer::free_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world) 
     // btRigidBody takes ownership of the collision shape it was built with.
     delete p_s.body;
     p_s.body = nullptr;
+    p_s.built_dynamic = false;
+    p_s.built_mass = -1.0f;
+    p_s.built_shapes.clear();
 }
 
 void PhysicsServer::create_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world) {
-    RigidBody* node = p_s.node;
-    p_s.built_shape = node->get_shape(); // snapshot what we're building from
-    const float m = mass_for_mode(node);
+    PhysicsBody* node = p_s.node;
+    p_s.built_dynamic = node->is_dynamic();
+    p_s.built_mass = node->is_dynamic() ? std::max(node->get_mass(), 0.0f) : 0.0f;
 
-    const Shape* shape_res = p_s.built_shape.is_null() ? nullptr : &(*p_s.built_shape);
-    btCollisionShape* shape = make_collision_shape(shape_res);
+    auto entries = node->collect_shapes();
+    p_s.built_shapes = entries;
+
+    btCollisionShape* shape = build_body_shape(entries);
     btVector3 inertia(0, 0, 0);
-    if (shape && m > 0.0f) {
-        shape->calculateLocalInertia(m, inertia);
+    if (shape && p_s.built_mass > 0.0f) {
+        shape->calculateLocalInertia(p_s.built_mass, inertia);
     }
 
     // No motion state: the server drives every transform explicitly (push for
     // kinematic/static nodes, pull back after each step for dynamic ones).
-    p_s.body = new btRigidBody(m, nullptr, shape, inertia);
-    if (node->get_mode() == RigidBody::MODE_KINEMATIC) {
+    p_s.body = new btRigidBody(p_s.built_mass, nullptr, shape, inertia);
+    if (!p_s.built_dynamic) {
+        // Static and kinematic bodies are not simulated (immovable / user-driven).
+        // CF_KINEMATIC_OBJECT forces them out of the solver.
         p_s.body->setCollisionFlags(btCollisionObject::CF_KINEMATIC_OBJECT);
     }
+    // Dynamic bodies keep Bullet's default flags; with non-zero mass they are
+    // simulated (gravity + contacts drive their transform).
     // Rebuilds preserve the node's current position/orientation.
     p_s.body->setWorldTransform(to_bullet_transform(node->get_global_transform()));
 
-    p_s.built_mode = node->get_mode();
-    p_s.built_mass = m;
-
-    if (p_world) {
-        p_world->addRigidBody(p_s.body);
-    }
+    // Filter group = the body's collision layer; mask = its collision mask.
+    // This drives both the simulation (layer-based collision) and the raycast
+    // (a ray with mask M hits bodies whose layer is in M).
+    p_world->addRigidBody(p_s.body, node->get_collision_layer(), node->get_collision_mask());
 }
 
 // ---------------------------------------------------------------------------
@@ -130,14 +189,14 @@ void PhysicsServer::create_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world
 void PhysicsServer::sync_node_to_body(BodyState& p_s) {
     // Only kinematic and static bodies take their transform from the node;
     // dynamic transforms are owned by the simulation.
-    if (!p_s.body || p_s.node->get_mode() == RigidBody::MODE_RIGID_BODY) {
+    if (!p_s.body || p_s.node->is_dynamic()) {
         return;
     }
     p_s.body->setWorldTransform(to_bullet_transform(p_s.node->get_global_transform()));
 }
 
 void PhysicsServer::sync_body_to_node(BodyState& p_s) {
-    if (!p_s.body || p_s.node->get_mode() != RigidBody::MODE_RIGID_BODY) {
+    if (!p_s.body || !p_s.node->is_dynamic()) {
         return;
     }
     p_s.node->set_global_transform(from_bullet_transform(p_s.body->getWorldTransform()));
@@ -195,14 +254,16 @@ void PhysicsServer::advance(float p_frame_dt) {
         accumulator = max_catchup; // a long frame drops time instead of spiraling
     }
 
-    // Pick up property changes (mode/mass/shape) since the last advance, once per
-    // frame rather than per physics step.
+    // Pick up property changes (dynamic-ness/mass/shape) since the last advance,
+    // once per frame rather than per physics step.
     for (auto& s : bodies) {
-        const float expected_mass = mass_for_mode(s.node);
+        const bool expected_dynamic = s.node->is_dynamic();
+        const float expected_mass = expected_dynamic ? s.node->get_mass() : 0.0f;
+        auto current_shapes = s.node->collect_shapes();
         const bool changed = s.body == nullptr ||
-                             s.built_mode != static_cast<int>(s.node->get_mode()) ||
+                             s.built_dynamic != expected_dynamic ||
                              std::abs(s.built_mass - expected_mass) > 1e-6f ||
-                             s.built_shape != s.node->get_shape();
+                             shapes_changed(s.built_shapes, current_shapes);
         if (changed) {
             free_body(s, world);
             create_body(s, world);
@@ -219,6 +280,66 @@ void PhysicsServer::advance(float p_frame_dt) {
         }
         accumulator -= FIXED_STEP_DT;
     }
+}
+
+RaycastResult PhysicsServer::raycast(const Vector3& p_from, const Vector3& p_to,
+                                     int p_mask, const PhysicsBody* p_exclude) const {
+    RaycastResult res;
+    if (!world) {
+        return res;
+    }
+
+    // Find the exclude body's Bullet object (skip it in the query).
+    const btCollisionObject* exclude_obj = nullptr;
+    if (p_exclude) {
+        for (const auto& s : bodies) {
+            if (s.node == p_exclude && s.body) {
+                exclude_obj = s.body;
+                break;
+            }
+        }
+    }
+
+    const btVector3 from(p_from.x, p_from.y, p_from.z);
+    const btVector3 to(p_to.x, p_to.y, p_to.z);
+
+    // Closest-hit callback that skips the excluded body. ClosestRayResultCallback
+    // already tracks m_closestHitFraction / m_hitNormalWorld / m_hitPointWorld and
+    // provides a non-virtual hasHit(); we only add the exclusion filter.
+    struct RaycastCallback : public btCollisionWorld::ClosestRayResultCallback {
+        const btCollisionObject* m_exclude;
+
+        RaycastCallback(const btVector3& from, const btVector3& to,
+                        const btCollisionObject* exclude, int p_mask)
+            : ClosestRayResultCallback(from, to), m_exclude(exclude) {
+            m_collisionFilterGroup = 1; // DefaultFilter
+            m_collisionFilterMask = p_mask;
+        }
+
+        btScalar addSingleResult(btCollisionWorld::LocalRayResult& rayResult,
+                                 bool normalInWorldSpace) override {
+            // Skip the excluded body (the kinematic body querying itself).
+            if (m_exclude && rayResult.m_collisionObject == m_exclude) {
+                return m_closestHitFraction;
+            }
+            return ClosestRayResultCallback::addSingleResult(rayResult, normalInWorldSpace);
+        }
+    } callback(from, to, exclude_obj, p_mask);
+
+    world->rayTest(from, to, callback);
+
+    if (callback.hasHit()) {
+        res.hit = true;
+        res.position = Vector3(callback.m_hitPointWorld.getX(),
+                               callback.m_hitPointWorld.getY(),
+                               callback.m_hitPointWorld.getZ());
+        res.normal = Vector3(callback.m_hitNormalWorld.getX(),
+                             callback.m_hitNormalWorld.getY(),
+                             callback.m_hitNormalWorld.getZ());
+        res.distance = static_cast<float>(callback.m_closestHitFraction *
+                                         (p_to - p_from).length());
+    }
+    return res;
 }
 
 void PhysicsServer::shutdown() {
@@ -250,7 +371,7 @@ void PhysicsServer::shutdown() {
     }
 }
 
-void PhysicsServer::register_body(RigidBody* p_node) {
+void PhysicsServer::register_body(PhysicsBody* p_node) {
     for (auto& s : bodies) {
         if (s.node == p_node) { // already registered - idempotent
             return;
@@ -261,7 +382,7 @@ void PhysicsServer::register_body(RigidBody* p_node) {
     bodies.push_back(s);
 }
 
-void PhysicsServer::unregister_body(RigidBody* p_node) {
+void PhysicsServer::unregister_body(PhysicsBody* p_node) {
     for (auto it = bodies.begin(); it != bodies.end();) {
         if ((*it).node == p_node) {
             free_body((*it), world);

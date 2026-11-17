@@ -4,6 +4,7 @@
 #include "godotpp/scene/spatial.hpp"
 #include "godotpp/scene/mesh.hpp"
 #include "godotpp/scene/material.hpp"
+#include "godotpp/scene/texture.hpp"
 
 namespace godot {
 
@@ -24,6 +25,11 @@ public:
     void set_surface_material(const Ref<Material>& p_material);
     Ref<Material> get_surface_material() const { return surface_material_override; }
 
+    // Texture (Godot's 'texture', simplified to a single slot). When set, the
+    // renderer samples it and multiplies the material albedo by the texel color.
+    void set_texture(const Ref<Texture>& p_texture);
+    Ref<Texture> get_texture() const { return texture; }
+
     // Casting (for future physics integration)
     enum CastingMode {
         CASTING_SHADOWS_DISABLED = 0,
@@ -40,6 +46,7 @@ public:
 private:
     Ref<Mesh> mesh;
     Ref<Material> surface_material_override;
+    Ref<Texture> texture;
     CastingMode cast_shadow{CASTING_SHADOWS_OMNI};
     bool receive_shadow{true};
 };

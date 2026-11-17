@@ -57,6 +57,9 @@ public:
         }
     }
 
+    Color operator*(float s) const {
+        return Color(r * s, g * s, b * s, a * s);
+    }
     Color& operator*=(float s) {
         r *= s; g *= s; b *= s; a *= s;
         return *this;

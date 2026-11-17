@@ -4,9 +4,12 @@
 #include "godotpp/core/error.hpp"
 #include "godotpp/core/color.hpp"
 #include "godotpp/core/math.hpp"
+#include "godotpp/scene/image.hpp"
+#include "godotpp/scene/light.hpp"
 #include "godotpp/scene/mesh.hpp"
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace godot {
 
@@ -41,8 +44,20 @@ public:
     // Camera matrices for this frame (projection * view), set before drawing
     virtual void set_view_projection_matrix(const Matrix& p_view_projection) = 0;
 
-    // Draw one mesh in world space with the given surface color
-    virtual void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform, const Color& p_surface_color) = 0;
+    // Set the lights for this frame (called once per frame before drawing).
+    // An empty vector means "no lights" (ambient-only shading).
+    virtual void set_lights(const std::vector<LightInfo>& p_lights) = 0;
+
+    // Bind a texture (from an Image) for the following draw_mesh calls. Uploads
+    // the image to a GL texture on demand (cached by image pointer + version) and
+    // binds it to the unit the shader samples. Pass a null image to unbind.
+    virtual void bind_texture(const Image* p_image) = 0;
+
+    // Draw one mesh in world space with the given surface color. If p_textured
+    // is true, the texture bound by the most recent bind_texture() is sampled
+    // and multiplied into the albedo.
+    virtual void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
+                           const Color& p_surface_color, bool p_textured = false) = 0;
 };
 
 } // namespace godot

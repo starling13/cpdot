@@ -538,6 +538,15 @@ public:
     Quaternion get_rotation() const { return basis.get_rotation_quaternion(); }
     Vector3 get_scale() const { return basis.get_scale(); }
     Vector3 get_euler() const { return basis.get_euler(); }
+
+    // Comparison
+    bool operator==(const Transform3D& t) const {
+        return origin == t.origin &&
+               basis.rows[0] == t.basis.rows[0] &&
+               basis.rows[1] == t.basis.rows[1] &&
+               basis.rows[2] == t.basis.rows[2];
+    }
+    bool operator!=(const Transform3D& t) const { return !(*this == t); }
 };
 
 // Matrix - 4x4 matrix, row-major storage (Godot: core/matrix44.h)

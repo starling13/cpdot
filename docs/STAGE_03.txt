@@ -1,0 +1,188 @@
+GodotPP — Stage 03 status (2026-11-16)
+=======================================
+
+SUMMARY
+-------
+Everything from Stage 02 is unchanged and still green: the Godot-faithful class
+hierarchy, the replaceable SDL2+OpenGL renderer (GL3/GL2 backends), the window
+layer, the parametric meshes, LOD, and the Bullet-backed physics layer. Stage 03
+restructures and extends the physics and rendering layers:
+
+  1. Physics class hierarchy — the single mode-enum RigidBody is split into the
+     Godot 3.6 tree: CollisionObject (base) -> {CollisionShape, PhysicsBody ->
+     {RigidBody, StaticBody, KinematicBody}}. Collision shapes can be attached as
+     a primary shape or as CollisionShape child nodes with per-shape local
+     transforms.
+  2. Real lighting — a Light base class with DirectionalLight / OmniLight /
+     Spotlight, each converting to a renderer-oriented LightInfo; the renderer
+     now supports up to 8 lights per frame (replacing the hardcoded directional
+     light).
+  3. Real texturing — an Image (CPU RGBA) -> Texture / ImageTexture resource
+     hierarchy, plus UV coordinates on every primitive mesh and a GL texture
+     upload path in the renderer.
+
+Reference note: class names/property defaults are taken from the local Godot 3.6
+docs at ~/tmp/godot-3.6-docs (machine is offline). See QWEN.md.
+
+PHYSICS HIERARCHY — include/godotpp/physics/, src/physics/
+----------------------------------------------------------------
+The Godot 3.6 tree (all of these ultimately inherit Spatial):
+
+    CollisionObject (Spatial)
+    ├─ CollisionShape          (holds a Shape resource + disabled flag)
+    └─ PhysicsBody (CollisionObject)
+       ├─ RigidBody             (dynamic, simulated)
+       ├─ StaticBody            (immovable)
+       └─ KinematicBody         (user-driven)
+
+- CollisionObject : Spatial
+    collision_layer / collision_mask (bit fields, default 1). Shape-owner
+    machinery: create_shape_owner() hands out ids from 1; each owner is a
+    (transform, list of Shape resources, disabled) entry. get_shape_entries()
+    flattens every enabled owner into (shape, local_transform) pairs in
+    creation order — this is what the PhysicsServer consumes to build Bullet
+    bodies. get_shapes() returns just the shape resources.
+- CollisionShape : CollisionObject
+    Holds a Ref<Shape> + disabled flag. On _enter_tree it registers itself with
+    its CollisionObject parent as a shape owner (at the node's local transform);
+    _exit_tree unregisters it. This is Godot's "add a CollisionShape as a child
+    of a PhysicsBody" model.
+- PhysicsBody : CollisionObject
+    is_dynamic() / get_mass() virtuals let the server distinguish a simulated
+    body from a kinematic/static one without knowing the concrete class.
+    Primary-shape convenience: set_shape()/get_shape()/clear_shape() (identity
+    local transform). collect_shapes() returns the primary shape (if set) plus
+    every CollisionShape child's shape, in registration order.
+- RigidBody : PhysicsBody   is_dynamic()==true; mass (default 1.0), constant
+    linear/angular velocity, linear/angular damping.
+- StaticBody : PhysicsBody  is_dynamic()==false; constant linear/angular velocity.
+- KinematicBody : PhysicsBody  is_dynamic()==false; axis/move locks,
+    move_and_slide (and _with_snap / _collide) and is_on_floor()/is_on_wall()/
+    is_on_ceiling()/get_floor_normal() contact queries (short world-space
+    raycasts excluding the body itself).
+
+The old RigidBody::MODE_* enum and set_mode()/get_mode() are removed: the body
+type is now chosen at construction (a node is either a RigidBody, StaticBody, or
+KinematicBody). The PhysicsServer rebuilds a Bullet body whenever dynamic-ness /
+mass / shape changes, preserving the current position/orientation.
+
+PHYSICS SERVER — src/physics/physics_server.cpp
+------------------------------------------------
+Same Bullet-backed world as Stage 02, made hierarchy-aware:
+- create_body(): dynamic bodies keep Bullet's default flags (non-zero mass =>
+  simulated); static/kinematic bodies get CF_KINEMATIC_OBJECT (zero mass, out
+  of the solver).
+- sync_node_to_body(): pushes the node transform into the Bullet body for
+  kinematic/static bodies only. sync_body_to_node(): pulls the Bullet transform
+  back into the node for dynamic bodies only (the node is NOT the source of
+  truth for them).
+- raycast(from, to, mask, exclude): world-space raycast via btCollisionWorld::
+  rayTest + a ClosestRayResultCallback that skips the excluded body (used by
+  KinematicBody's is_on_* queries). Returns a RaycastResult (hit, world-space
+  position + normal, distance).
+
+LIGHTING — include/godotpp/scene/light.hpp, src/scene/light.cpp
+---------------------------------------------------------------
+- Light : Spatial (Godot 3.x scene/3d/light.h). Carries the common parameters
+  (light_color, light_energy, light_bake_mode, light_cull_mask, light_size,
+  light_specular, shadow_*). get_world_position() and get_world_emit_direction()
+  (local -Z in world space) are provided; concrete lights override
+  to_light_info() to fill a renderer LightInfo.
+- LightInfo { type (0 dir / 1 omni / 2 spot), position, direction, color,
+  range, cos_angle }. color == light_color * light_energy.
+- DirectionalLight: type 0, range 0, cos_angle 1, direction = -emit (toward
+  the light).
+- OmniLight: type 1, position, range (default 5), cos_angle 1.
+- Spotlight: type 2, position, direction = emit (cone axis), range (default 5),
+  cos_angle = cos(spot_angle * 0.5) with spot_angle the cone half-angle in
+  degrees (default 45).
+
+The renderer (Renderer::set_lights) accepts up to 8 LightInfo per frame and
+feeds them to the fragment shader, which does per-light Lambertian shading
+(directional + distance-attenuated omni/spot with cone falloff). This replaces
+Stage 02's hardcoded single directional light.
+
+TEXTURING — include/godotpp/scene/{image,texture}.hpp, src/scene/{image,texture}.cpp
+------------------------------------------------------------------------------------
+- Image : Resource. CPU RGBA storage (4 bytes/pixel, row-major, top row first).
+  create(w,h), fill(color), set_pixel/get_pixel(x,y), set_pixelv/get_pixelv,
+  flip_x/flip_y, get_data()/get_data_size(), get_width()/get_height()/is_empty().
+  Colors are quantized to 8 bits on write (round-half-up); a version counter
+  bumps on every mutation so the renderer can re-upload.
+- Texture : Resource. Wraps a Ref<Image>; get_width()/get_height()/get_image_ptr()
+  derive from the image (zero / null when there is none).
+- ImageTexture : Texture. create(w,h) builds a fresh Image; create_from_image()
+  and set_data() attach/replace an Image; get_image() returns it.
+
+UVs: every primitive mesh (Box, Sphere, Plane, Capsule, Cylinder, Torus) now
+generates per-vertex UVs (one Vector2 in [0,1] per vertex) via Mesh::get_uvs().
+Box faces map to a full [0,1] square; Sphere/Capsule/Cylinder/Torus use polar/
+grid UVs; Cylinder caps are polar fans with center (0.5,0.5) and a radius-0.5
+rim. MeshInstance now carries a Ref<Texture> set via set_texture()/get_texture().
+
+The renderer (Renderer::bind_texture / draw_mesh) uploads each Image to a GL
+texture on demand, cached by (image ptr, version), and samples it in the
+fragment shader: final albedo = texture * surface_color * light contributions.
+A null texture falls back to flat shading.
+
+DEMO CHANGES — demo/main.cpp
+----------------------------
+- Static floor is now a StaticBody with a BoxShape (top surface at y=0).
+- The row of boxes is now RigidBody (dynamic) with a BoxShape.
+- A new OrbitKinematic (KinematicBody) orbits, carrying a textured sphere visual.
+- The hero sphere gets a synthesized radial-gradient texture.
+- Three lights: a DirectionalLight "sun", an OmniLight near the hero, and a
+  Spotlight over the parametric-mesh row.
+
+BUILD & TESTS
+-------------
+    cmake -S . -B build && cmake --build build -j
+    cd build && ctest --output-on-failure   # 8 suites: Node/Spatial/Mesh/Camera/
+                                              # Renderer/Physics/Light/Texture
+    DISPLAY=:0 ./build/godotpp_demo
+
+CMake links Bullet manually (libbullet-dev ships no CMake config file):
+-lBulletDynamics -lBulletCollision -lLinearMath, with /usr/include/bullet added
+to the include path. physics_server.cpp pulls in everything through the umbrella
+header <bullet/btBulletDynamicsCommon.h> and is the only file that sees Bullet
+types.
+
+Verified on this machine (2026-11-16): clean build, ctest 8/8 green. TestPhysics
+now covers the StaticBody/KinematicBody/RigidBody hierarchy, shape rebuild on
+shape change, and a CollisionShape child node with an offset; TestLight covers
+the three light types' LightInfo conversion; TestTexture covers Image pixel
+access + ImageTexture wrapping; TestMesh gains UV checks (per-mesh UV count,
+[0,1] range, box face corners, cylinder cap centers). The demo runs a stable
+loop on "4.6 (Core Profile) Mesa 22.3.6" / backend opengl3; the boxes fall and
+settle on the StaticBody floor, the orbiting KinematicBody carries a textured
+sphere, and the three lights shade the scene.
+
+BACKEND QUIRK — Bullet on this machine (Debian libbullet-dev 3.24+dfsg)
+----------------------------------------------------------------------
+- All Bullet classes are declared in the GLOBAL namespace here: there is NO
+  "namespace bt { ... }" wrapper anywhere in /usr/include/bullet. Forward-declare
+  and use btRigidBody, btDiscreteDynamicsWorld, etc. UNQUALIFIED. Writing "bt::X"
+  silently creates a brand-new distinct type -> "cannot convert btX* to bt::X*"
+  errors that look like cascades but are real.
+- The old class name btCompoundCollisionShape does NOT exist in this version;
+  the class is btCompoundShape (it derives from btCollisionShape), and the
+  method to add children is addChildShape(localTransform, shape) — not addShape().
+  The umbrella header <bullet/btBulletDynamicsCommon.h> already includes the
+  collision shapes, so a separate #include is not needed for them.
+- btTransform::setRotation(btMatrix3x3) does NOT exist in this version; construct
+  via btTransform(const btMatrix3x3&, const btVector3&).
+- m_el[i] IS row i (getRow(i) returns a reference to it), so the "row major"
+  ctor takes rotation-matrix rows straight through.
+- Raycast callbacks: RayResultCallback::hasHit() is NOT virtual; derive from
+  ClosestRayResultCallback (which provides m_closestHitFraction / m_hitNormalWorld
+  / m_hitPointWorld and a concrete addSingleResult) and override only
+  addSingleResult to add filters such as excluding the querying body.
+
+NOT YET (candidates for Stage 04)
+---------------------------------
+- Physics joints/constraints and shape-shape queries (raycast is present;
+  sphere/box shape queries not yet).
+- Animation, skeletal mesh, scene serialization.
+- Shadow maps (lights carry shadow_* properties but the renderer ignores them).
+- Texture file codecs (only programmatic Image creation; machine is offline).
+- Wiring RigidBody to Node::_physics_process if needed.

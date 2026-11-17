@@ -24,7 +24,10 @@ public:
 
     void begin_frame(int p_width, int p_height, const Color& p_clear_color) override;
     void set_view_projection_matrix(const Matrix& p_view_projection) override;
-    void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform, const Color& p_surface_color) override;
+    void set_lights(const std::vector<LightInfo>& p_lights) override;
+    void bind_texture(const Image* p_image) override;
+    void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
+                   const Color& p_surface_color, bool p_textured) override;
 
 protected:
     GLRenderer() = default;
@@ -37,7 +40,7 @@ protected:
 
     struct GPUBuffer {
         uint32_t mesh_version{0};
-        GLuint vbo{0};     // interleaved position(3) + normal(3), floats
+        GLuint vbo{0};     // interleaved position(3) + normal(3) + uv(2), floats
         GLuint ibo{0};
         GLuint vao{0};     // valid only when uses_vao()
         int index_count{0};
@@ -48,7 +51,7 @@ protected:
     // Called once per draw before glDrawElements (GL2: bind buffers + attribs; GL3: bind VAO)
     virtual void bind_buffer(const GPUBuffer& p_buffer) = 0;
 
-    // Interleaved pos+normal pointer setup; requires the ARRAY buffer to be bound
+    // Interleaved pos+normal+uv pointer setup; requires the ARRAY buffer to be bound
     void set_attrib_pointers() const;
 
 private:
@@ -59,6 +62,32 @@ private:
     GLint loc_model{-1};
     GLint loc_view_proj{-1};
     GLint loc_color{-1};
+
+    // Light uniforms (set per frame via set_lights()).
+    GLint loc_light_dir{-1};
+    GLint loc_light_pos{-1};
+    GLint loc_light_color{-1};
+    GLint loc_light_range{-1};
+    GLint loc_light_cos_angle{-1};
+    GLint loc_light_type{-1};
+    GLint loc_light_count{-1};
+    GLint loc_has_texture{-1};
+    bool lights_applied{false};
+    std::vector<LightInfo> lights;
+
+    // Apply the stored light array to the GL uniforms (called lazily once per
+    // frame, on the first draw after set_lights()).
+    void apply_light_uniforms();
+
+    // Texture state (set per draw via bind_texture()).
+    GLuint current_texture{0};
+    bool current_texture_bound{false};
+
+    struct TextureCache {
+        int image_version{0};
+        GLuint tex{0};
+    };
+    std::unordered_map<const Image*, TextureCache> texture_cache;
 
     Matrix view_projection;
     bool initialized{false};

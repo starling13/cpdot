@@ -41,6 +41,7 @@ Error GLRenderer::initialize() {
     // Fixed attribute locations so both backends share the pointer setup code
     glBindAttribLocation(program, 0, "a_position");
     glBindAttribLocation(program, 1, "a_normal");
+    glBindAttribLocation(program, 2, "a_tex_uv");
 
     glLinkProgram(program);
     GLint linked = GL_FALSE;
@@ -67,6 +68,15 @@ Error GLRenderer::initialize() {
     loc_view_proj = glGetUniformLocation(program, "u_view_proj");
     loc_color = glGetUniformLocation(program, "u_color");
 
+    // Light uniforms
+    loc_light_dir = glGetUniformLocation(program, "u_light_dir");
+    loc_light_pos = glGetUniformLocation(program, "u_light_pos");
+    loc_light_color = glGetUniformLocation(program, "u_light_color");
+    loc_light_range = glGetUniformLocation(program, "u_light_range");
+    loc_light_cos_angle = glGetUniformLocation(program, "u_light_cos_angle");
+    loc_light_type = glGetUniformLocation(program, "u_light_type");
+    loc_light_count = glGetUniformLocation(program, "u_light_count");
+
     // Fixed state for the whole context lifetime. On core-profile 3.x contexts
     // attribute enabling is per-VAO, so those are enabled inside each VAO instead.
     glEnable(GL_DEPTH_TEST);
@@ -74,6 +84,7 @@ Error GLRenderer::initialize() {
     if (!uses_vao()) {
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
+        glEnableVertexAttribArray(2);
     }
 
     initialized = true;
@@ -88,11 +99,18 @@ void GLRenderer::shutdown() {
     }
     mesh_cache.clear();
 
+    for (auto& entry : texture_cache) {
+        if (entry.second.tex) glDeleteTextures(1, &entry.second.tex);
+    }
+    texture_cache.clear();
+
     if (program) {
         glDeleteProgram(program);
         program = 0;
     }
     initialized = false;
+    current_texture = 0;
+    current_texture_bound = false;
 }
 
 void GLRenderer::begin_frame(int p_width, int p_height, const Color& p_clear_color) {
@@ -107,8 +125,101 @@ void GLRenderer::set_view_projection_matrix(const Matrix& p_view_projection) {
     view_projection = p_view_projection;
 }
 
-void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform, const Color& p_surface_color) {
+void GLRenderer::set_lights(const std::vector<LightInfo>& p_lights) {
+    lights = p_lights;
+    lights_applied = false; // re-apply on the next draw
+}
+
+void GLRenderer::bind_texture(const Image* p_image) {
+    // Upload to a GL texture on demand (cached by image pointer + version).
+    if (!p_image || p_image->is_empty()) {
+        current_texture = 0;
+        current_texture_bound = false;
+        return;
+    }
+
+    TextureCache& cache = texture_cache[p_image];
+    // Upload (or re-upload) if the image version changed or no texture exists.
+    if (cache.tex == 0 || cache.image_version != p_image->get_version()) {
+        if (cache.tex) glDeleteTextures(1, &cache.tex);
+        glGenTextures(1, &cache.tex);
+        glBindTexture(GL_TEXTURE_2D, cache.tex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+                     p_image->get_width(), p_image->get_height(), 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, p_image->get_data());
+        // Linear filtering + repeat wrapping (works for both 2.x and 3.x).
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        cache.image_version = p_image->get_version();
+    }
+    glBindTexture(GL_TEXTURE_2D, cache.tex); // bind to unit 0 (the default)
+    current_texture = cache.tex;
+    current_texture_bound = true;
+}
+
+// Upload the stored light array to the GL uniforms. Called lazily once per
+// frame (after set_lights()) so we don't pay the cost when there are no lights
+// or when no draw follows.
+void GLRenderer::apply_light_uniforms() {
+    if (!initialized) {
+        return;
+    }
+
+    // Clamp to the shader's fixed array size.
+    const int max_lights = 8;
+    int count = static_cast<int>(lights.size());
+    if (count > max_lights) count = max_lights;
+
+    // Unused slots are left at zero color / type 0 / full cone, so they
+    // contribute nothing to the shading.
+    std::vector<float> dir(max_lights * 3, 0.0f);
+    std::vector<float> pos(max_lights * 3, 0.0f);
+    std::vector<float> color(max_lights * 3, 0.0f);
+    std::vector<float> range(max_lights, 0.0f);
+    std::vector<float> cos_angle(max_lights, 1.0f);
+    std::vector<float> type(max_lights, 0.0f);
+
+    for (int i = 0; i < count; ++i) {
+        const LightInfo& li = lights[i];
+        dir[i * 3 + 0] = li.direction.x;
+        dir[i * 3 + 1] = li.direction.y;
+        dir[i * 3 + 2] = li.direction.z;
+        pos[i * 3 + 0] = li.position.x;
+        pos[i * 3 + 1] = li.position.y;
+        pos[i * 3 + 2] = li.position.z;
+        color[i * 3 + 0] = li.color.r;
+        color[i * 3 + 1] = li.color.g;
+        color[i * 3 + 2] = li.color.b;
+        range[i] = li.range;
+        cos_angle[i] = li.cos_angle;
+        type[i] = static_cast<float>(li.type);
+    }
+
+    glUniform3fv(loc_light_dir, max_lights, dir.data());
+    glUniform3fv(loc_light_pos, max_lights, pos.data());
+    glUniform3fv(loc_light_color, max_lights, color.data());
+    glUniform1fv(loc_light_range, max_lights, range.data());
+    glUniform1fv(loc_light_cos_angle, max_lights, cos_angle.data());
+    glUniform1fv(loc_light_type, max_lights, type.data());
+    glUniform1i(loc_light_count, count);
+
+    lights_applied = true;
+}
+
+void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
+                           const Color& p_surface_color, bool p_textured) {
     if (!initialized || !p_mesh) return;
+
+    // Set the light uniforms once per frame (they only change between draws).
+    // Doing it here (lazily) avoids a per-frame cost when no lights are set.
+    // Note: the Viewport calls set_lights() once per frame; we apply them to the
+    // uniforms on the first draw of that frame.
+    if (lights_applied != true) {
+        apply_light_uniforms();
+        lights_applied = true;
+    }
 
     GPUBuffer& buffer = mesh_cache[p_mesh];
     ensure_uploaded(p_mesh, buffer);
@@ -126,6 +237,7 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     glUniformMatrix4fv(loc_model, 1, GL_FALSE, model_data);
     glUniformMatrix4fv(loc_view_proj, 1, GL_FALSE, vp_data);
     glUniform4f(loc_color, color_data[0], color_data[1], color_data[2], color_data[3]);
+    glUniform1f(loc_has_texture, p_textured ? 1.0f : 0.0f);
 
     glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
 }
@@ -138,22 +250,26 @@ void GLRenderer::ensure_uploaded(const Mesh* p_mesh, GPUBuffer& p_buffer) {
 
     const std::vector<Vector3>& vertices = p_mesh->get_vertices();
     const std::vector<Vector3>& normals = p_mesh->get_normals();
+    const std::vector<Vector2>& uvs = p_mesh->get_uvs();
     const std::vector<int>& indices = p_mesh->get_indices();
     if (vertices.empty() || indices.empty()) {
         return;
     }
 
-    // Interleave position + normal: 6 floats per vertex
-    std::vector<float> data(vertices.size() * 6);
+    // Interleave position + normal + uv: 8 floats per vertex
+    std::vector<float> data(vertices.size() * 8);
     for (size_t i = 0; i < vertices.size(); ++i) {
         const Vector3& v = vertices[i];
         const Vector3& n = i < normals.size() ? normals[i] : Vector3(0, 1, 0);
-        data[i * 6 + 0] = v.x;
-        data[i * 6 + 1] = v.y;
-        data[i * 6 + 2] = v.z;
-        data[i * 6 + 3] = n.x;
-        data[i * 6 + 4] = n.y;
-        data[i * 6 + 5] = n.z;
+        const Vector2& uv = i < uvs.size() ? uvs[i] : Vector2(0.5f, 0.5f);
+        data[i * 8 + 0] = v.x;
+        data[i * 8 + 1] = v.y;
+        data[i * 8 + 2] = v.z;
+        data[i * 8 + 3] = n.x;
+        data[i * 8 + 4] = n.y;
+        data[i * 8 + 5] = n.z;
+        data[i * 8 + 6] = uv.x;
+        data[i * 8 + 7] = uv.y;
     }
 
     glGenBuffers(1, &p_buffer.vbo);
@@ -171,6 +287,7 @@ void GLRenderer::ensure_uploaded(const Mesh* p_mesh, GPUBuffer& p_buffer) {
         glBindVertexArray(p_buffer.vao);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
+        glEnableVertexAttribArray(2);
         set_attrib_pointers();
         glBindVertexArray(0);
     }
@@ -190,10 +307,12 @@ void GLRenderer::release_buffer(GPUBuffer& p_buffer) {
 }
 
 void GLRenderer::set_attrib_pointers() const {
-    // The ARRAY buffer must already be bound (interleaved pos+normal layout)
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), nullptr);
-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float),
+    // The ARRAY buffer must already be bound (interleaved pos+normal+uv layout)
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float), nullptr);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
                           reinterpret_cast<const void*>(3 * sizeof(float)));
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 8 * sizeof(float),
+                          reinterpret_cast<const void*>(6 * sizeof(float)));
 }
 
 } // namespace godot

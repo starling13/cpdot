@@ -1,51 +1,52 @@
 #ifndef GODOTPP_RIGID_BODY_HPP
 #define GODOTPP_RIGID_BODY_HPP
 
-#include "godotpp/scene/spatial.hpp"
-#include "godotpp/physics/shape.hpp"
+#include "godotpp/physics/physics_body.hpp"
 
 namespace godot {
 
-// RigidBody - a 3D rigid body node (Godot 3.x: scene/3d/rigid_body.h).
+// RigidBody - a dynamically simulated body (Godot 3.x: scene/3d/rigid_body.h).
 //
-// The node owns the physics properties (mode, mass, shape); while it is in the
-// tree the PhysicsServer singleton keeps its Bullet body in sync with them.
-// Dynamic bodies get their transform driven by the simulation; kinematic and
-// static bodies take their transform from this node's own set_position() /
-// rotate_* calls - for those modes the node is the source of truth, as in Godot.
-class RigidBody : public Spatial {
+// The node owns the physics properties (mass, friction, bounce, shape); while
+// it is in the tree the PhysicsServer keeps its Bullet body in sync with them.
+// Dynamic bodies get their transform driven by the simulation (gravity +
+// contacts); the node is NOT the source of truth for them.
+class RigidBody : public PhysicsBody {
 public:
-    enum Mode {
-        MODE_RIGID_BODY = 0, // dynamic body, simulated (gravity + contacts)
-        MODE_KINEMATIC = 1,  // moved by user code each step; ignores mass/gravity
-        MODE_STATIC = 2      // immovable; use for floors and walls
-    };
-
     RigidBody();
+    virtual ~RigidBody() = default;
 
     String get_class_name() const override { return "RigidBody"; }
 
-    void set_mode(Mode p_mode);
-    Mode get_mode() const { return mode; }
-
-    // Mass in kg of the dynamic body (default 1.0). Ignored by kinematic and
-    // static bodies, which always have zero mass.
+    // Mass in kg (default 1.0).
     void set_mass(float p_mass) { mass = p_mass; }
-    float get_mass() const { return mass; }
+    float get_mass() const override { return mass; }
 
-    // Collision shape resource (Godot property "shape"). May be null - a body
-    // without a shape never collides with anything.
-    void set_shape(const Ref<Shape>& p_shape);
-    Ref<Shape> get_shape() const { return shape; }
+    // Simulated body (is_dynamic() == true).
+    bool is_dynamic() const override { return true; }
+
+    // Constant linear/angular velocity (Godot RigidBody properties).
+    void set_constant_linear_velocity(const Vector3& p_velocity) {
+        constant_linear_velocity = p_velocity;
+    }
+    Vector3 get_constant_linear_velocity() const { return constant_linear_velocity; }
+    void set_constant_angular_velocity(const Vector3& p_velocity) {
+        constant_angular_velocity = p_velocity;
+    }
+    Vector3 get_constant_angular_velocity() const { return constant_angular_velocity; }
+
+    // Linear/angular damping (Godot RigidBody properties).
+    void set_linear_damping(float p_damping) { linear_damping = p_damping; }
+    float get_linear_damping() const { return linear_damping; }
+    void set_angular_damping(float p_damping) { angular_damping = p_damping; }
+    float get_angular_damping() const { return angular_damping; }
 
 protected:
-    void _enter_tree() override;
-    void _exit_tree() override;
-
-private:
-    Mode mode{MODE_RIGID_BODY};
     float mass{1.0f};
-    Ref<Shape> shape;
+    Vector3 constant_linear_velocity{Vector3::ZERO};
+    Vector3 constant_angular_velocity{Vector3::ZERO};
+    float linear_damping{0.0f};
+    float angular_damping{0.0f};
 };
 
 } // namespace godot

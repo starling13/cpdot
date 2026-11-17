@@ -61,6 +61,9 @@ public:
     virtual const std::vector<Vector3>& get_vertices() const;
     virtual const std::vector<Vector3>& get_normals() const;
     virtual const std::vector<int>& get_indices() const;
+    // UV coordinates (one Vector2 per vertex, in [0,1]); empty when the mesh
+    // has no texture coordinates (the renderer then samples at (0.5, 0.5)).
+    virtual const std::vector<Vector2>& get_uvs() const;
 
     // Data version - bumped whenever the geometry changes so renderers can
     // invalidate their GPU-side cache (Godot's mesh caching works this way)
