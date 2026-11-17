@@ -150,6 +150,7 @@ private:
     void _remove_child(Node* p_child);
     void _propagate_notification(int p_what, bool p_recursive);
     void _update_path();
+    void _set_inside_tree_recursive(Node* p_node, bool p_value);
 };
 
 // SceneTree - manages the active scene (Godot: scene/main/scene_tree.h).

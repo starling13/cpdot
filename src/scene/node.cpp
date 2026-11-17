@@ -73,8 +73,13 @@ void Node::add_child(Node* p_child, bool p_force_readable_name) {
 void Node::_add_child(Node* p_child, bool p_force_readable_name) {
     // Set parent
     p_child->parent = this;
-    p_child->inside_tree = inside_tree;
     p_child->tree = tree;
+
+    // Recursively set inside_tree for the child and all its descendants.
+    // A node may be added to the tree while already carrying pre-attached
+    // children (added before the parent entered the tree); those descendants
+    // must inherit the parent's tree membership.
+    _set_inside_tree_recursive(p_child, inside_tree);
 
     // Generate readable name if requested
     if (p_force_readable_name && !p_child->name.is_empty()) {
@@ -125,7 +130,8 @@ void Node::_remove_child(Node* p_child) {
     // If we're in the tree, propagate exit tree notification
     if (inside_tree) {
         p_child->_propagate_notification(NOTIFICATION_EXIT_TREE, true);
-        p_child->inside_tree = false;
+        // Recursively mark the child and all descendants as out of the tree.
+        _set_inside_tree_recursive(p_child, false);
         p_child->ready = false;
     }
 }
@@ -325,6 +331,17 @@ void Node::_propagate_notification(int p_what, bool p_recursive) {
 void Node::_update_path() {
     // Update path for all descendants
     // In a full implementation, this would notify all nodes of path change
+}
+
+// Recursively set the inside_tree flag for a node and all its descendants.
+// Needed because a node can be added to the tree while already carrying
+// pre-attached children (added to it before the parent entered the tree);
+// those descendants must inherit the parent's tree membership.
+void Node::_set_inside_tree_recursive(Node* p_node, bool p_value) {
+    p_node->inside_tree = p_value;
+    for (auto& child : p_node->children) {
+        _set_inside_tree_recursive(child, p_value);
+    }
 }
 
 // SceneTree implementation
