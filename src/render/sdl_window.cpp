@@ -158,6 +158,21 @@ SDLWindow::InputState SDLWindow::poll_events() {
                 break;
         }
     }
+
+    // Current held-down keys (SDL_GetKeyboardState gives a live snapshot,
+    // independent of whether the key event was consumed).
+    const Uint8* kb = SDL_GetKeyboardState(nullptr);
+    state.key_w = kb[SDL_SCANCODE_W];
+    state.key_a = kb[SDL_SCANCODE_A];
+    state.key_s = kb[SDL_SCANCODE_S];
+    state.key_d = kb[SDL_SCANCODE_D];
+    state.key_space = kb[SDL_SCANCODE_SPACE];
+    state.key_shift = kb[SDL_SCANCODE_LSHIFT];
+    state.key_up = kb[SDL_SCANCODE_UP];
+    state.key_down = kb[SDL_SCANCODE_DOWN];
+    state.key_left = kb[SDL_SCANCODE_LEFT];
+    state.key_right = kb[SDL_SCANCODE_RIGHT];
+
     return state;
 }
 

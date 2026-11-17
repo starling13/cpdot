@@ -21,6 +21,18 @@ public:
         float mouse_dy{0.0f};
         int width{-1};          // set when the window was resized this frame
         int height{-1};
+
+        // Keys currently held down (queried via SDL_GetKeyboardState each poll).
+        bool key_w{false};
+        bool key_a{false};
+        bool key_s{false};
+        bool key_d{false};
+        bool key_space{false};
+        bool key_shift{false};
+        bool key_up{false};
+        bool key_down{false};
+        bool key_left{false};
+        bool key_right{false};
     };
 
     SDLWindow();

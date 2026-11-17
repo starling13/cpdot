@@ -66,6 +66,10 @@ target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIB
 add_executable(godotpp_demo demo/main.cpp)
 target_link_libraries(godotpp_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
+# First-person navigation demo (KinematicBody player + attached camera).
+add_executable(fps_demo demo/fps/fps_demo.cpp)
+target_link_libraries(fps_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
 # Enable testing
 enable_testing()
 add_executable(test_node tests/test_node.cpp)
