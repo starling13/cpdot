@@ -5,6 +5,7 @@
 #include "godotpp/containers/string.hpp"
 #include "godotpp/containers/list.hpp"
 #include "godotpp/containers/set.hpp"
+#include "godotpp/render/sdl_window.hpp"
 #include <memory>
 #include <vector>
 
@@ -113,6 +114,13 @@ public:
     virtual void _process(float p_delta);
     virtual void _physics_process(float p_delta);
 
+    // Input callbacks (override in derived classes). Dispatched by SceneTree::
+    // dispatch_input() in the render loop, in node order. _input() runs for
+    // every node; _unhandled_input() runs only for nodes that did not consume
+    // the earlier _input() (simplified: both are called, override as needed).
+    virtual void _input(const SDLWindow::InputState& p_input);
+    virtual void _unhandled_input(const SDLWindow::InputState& p_input);
+
     // Internal - called by SceneTree
     void set_tree(SceneTree* p_tree);
     SceneTree* get_tree() const { return tree; }
@@ -172,10 +180,14 @@ public:
     
     void set_pause(bool p_paused);
     bool is_paused() const { return paused; }
-    
+
     // Find nodes in tree
     Node* get_node(const NodePath& p_path) const;
     List<Node*> get_nodes_in_group(const String& p_group) const;
+
+    // Dispatch polled input to the scene, in node order (root first, then
+    // depth-first children). Called by the Engine in the render loop.
+    void dispatch_input(const SDLWindow::InputState& p_input);
 
     // Queue a node for deferred deletion (called by Node::queue_free())
     void queue_node_for_free(Node* p_node);

@@ -60,7 +60,10 @@ public:
     void set_gravity(const Vector3& p_gravity);
     const Vector3& get_gravity() const { return gravity; }
 
-    float get_fixed_step() const { return FIXED_STEP_DT; }
+    // Fixed physics sub-step (seconds). The accumulator in advance() steps the
+    // world in fixed increments of this duration, independent of frame rate.
+    void set_fixed_step(float p_dt);
+    float get_fixed_step() const { return fixed_step_; }
 
     // Release the Bullet world and all its bodies. Safe to call repeatedly; the
     // server is unusable afterwards (re-advance recreates an empty world).
@@ -90,8 +93,8 @@ private:
     static void sync_node_to_body(BodyState& p_s);
     static void sync_body_to_node(BodyState& p_s);
 
-    static constexpr float FIXED_STEP_DT = 1.0f / 60.0f;
     static constexpr int MAX_STEPS_PER_FRAME = 5; // clamp catch-up to ~83 ms of simulation
+    float fixed_step_ = 1.0f / 60.0f;
 
     Vector3 gravity{0.0f, -9.8f, 0.0f};
     float accumulator{0.0f};

@@ -270,6 +270,16 @@ void Node::_physics_process(float p_delta) {
     // Override in derived classes
 }
 
+void Node::_input(const SDLWindow::InputState& p_input) {
+    (void)p_input;
+    // Override in derived classes
+}
+
+void Node::_unhandled_input(const SDLWindow::InputState& p_input) {
+    (void)p_input;
+    // Override in derived classes
+}
+
 void Node::set_tree(SceneTree* p_tree) {
     tree = p_tree;
     inside_tree = true;
@@ -398,9 +408,24 @@ void SceneTree::physics_process(float p_delta) {
 
 void SceneTree::set_pause(bool p_paused) {
     paused = p_paused;
-    
+
     if (root) {
         root->_propagate_notification(paused ? Node::NOTIFICATION_PAUSED : Node::NOTIFICATION_UNPAUSED, true);
+    }
+}
+
+// Depth-first walk calling _input() then _unhandled_input() on every node.
+static void dispatch_input_recursive(Node* p_node, const SDLWindow::InputState& p_input) {
+    p_node->_input(p_input);
+    p_node->_unhandled_input(p_input);
+    for (const Node* child : p_node->get_children()) {
+        dispatch_input_recursive(const_cast<Node*>(child), p_input);
+    }
+}
+
+void SceneTree::dispatch_input(const SDLWindow::InputState& p_input) {
+    if (root) {
+        dispatch_input_recursive(root, p_input);
     }
 }
 

@@ -241,6 +241,12 @@ void PhysicsServer::set_gravity(const Vector3& p_gravity) {
     }
 }
 
+void PhysicsServer::set_fixed_step(float p_dt) {
+    if (p_dt > 0.0f) {
+        fixed_step_ = p_dt;
+    }
+}
+
 void PhysicsServer::advance(float p_frame_dt) {
     // NaN or non-positive deltas are a no-op.
     if (!(p_frame_dt > 0.0f)) {
@@ -249,7 +255,7 @@ void PhysicsServer::advance(float p_frame_dt) {
     ensure_world();
 
     accumulator += p_frame_dt;
-    const float max_catchup = FIXED_STEP_DT * MAX_STEPS_PER_FRAME;
+    const float max_catchup = fixed_step_ * MAX_STEPS_PER_FRAME;
     if (accumulator > max_catchup) {
         accumulator = max_catchup; // a long frame drops time instead of spiraling
     }
@@ -270,15 +276,15 @@ void PhysicsServer::advance(float p_frame_dt) {
         }
     }
 
-    while (accumulator >= FIXED_STEP_DT) {
+    while (accumulator >= fixed_step_) {
         for (auto& s : bodies) {
             sync_node_to_body(s);
         }
-        world->stepSimulation(FIXED_STEP_DT, 0);
+        world->stepSimulation(fixed_step_, 0);
         for (auto& s : bodies) {
             sync_body_to_node(s);
         }
-        accumulator -= FIXED_STEP_DT;
+        accumulator -= fixed_step_;
     }
 }
 

@@ -52,6 +52,7 @@ set(LIB_SOURCES
     src/render/gl2_renderer.cpp
     src/render/gl3_renderer.cpp
     src/render/sdl_window.cpp
+    src/engine.cpp
 )
 
 # Create static library
@@ -69,6 +70,10 @@ target_link_libraries(godotpp_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIB
 # First-person navigation demo (KinematicBody player + attached camera).
 add_executable(fps_demo demo/fps/fps_demo.cpp)
 target_link_libraries(fps_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
+# Minimal example of the new Engine API (app only builds a scene + runs it).
+add_executable(engine_minimal demo/engine_minimal.cpp)
+target_link_libraries(engine_minimal godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
 # Enable testing
 enable_testing()
