@@ -141,23 +141,33 @@ void test_rotate() {
     
     Spatial* spatial = new Spatial();
     
-    // Rotate 90 degrees around Y
+    // Rotate 90 degrees around Y (right-handed: +X turns toward -Z)
     spatial->rotate_y(PI / 2);
-    
-    // After 90 degree Y rotation, X axis should point in -Z direction
-    Vector3 forward = spatial->get_transform() * Vector3(0, 0, 1);
-    
-    // Should be approximately (-1, 0, 0)
-    if (!APPROX_EQ(forward.x, -1, 0.01f) || 
-        !APPROX_EQ(forward.y, 0, 0.01f) || 
-        !APPROX_EQ(forward.z, 0, 0.01f)) {
-        std::cerr << "FAIL: Rotate didn't transform correctly" << std::endl;
+
+    // The node's forward axis (-Z) must point to world -X, and its local +Z
+    // axis to world +X.
+    Vector3 fwd = spatial->get_transform() * Vector3(0, 0, -1);
+    if (!APPROX_EQ(fwd.x, -1, 0.01f) ||
+        !APPROX_EQ(fwd.y, 0, 0.01f) ||
+        !APPROX_EQ(fwd.z, 0, 0.01f)) {
+        std::cerr << "FAIL: Rotate didn't transform -Z correctly" << std::endl;
         std::cerr << "  Expected: (-1, 0, 0)" << std::endl;
-        std::cerr << "  Got: (" << forward.x << ", " << forward.y << ", " << forward.z << ")" << std::endl;
+        std::cerr << "  Got: (" << fwd.x << ", " << fwd.y << ", " << fwd.z << ")" << std::endl;
         delete spatial;
         exit(1);
     }
-    
+
+    Vector3 plus_z = spatial->get_transform() * Vector3(0, 0, 1);
+    if (!APPROX_EQ(plus_z.x, 1, 0.01f) ||
+        !APPROX_EQ(plus_z.y, 0, 0.01f) ||
+        !APPROX_EQ(plus_z.z, 0, 0.01f)) {
+        std::cerr << "FAIL: Rotate didn't transform +Z correctly" << std::endl;
+        std::cerr << "  Expected: (1, 0, 0)" << std::endl;
+        std::cerr << "  Got: (" << plus_z.x << ", " << plus_z.y << ", " << plus_z.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+
     delete spatial;
     std::cout << "PASS" << std::endl;
 }
@@ -192,12 +202,12 @@ void test_global_transform() {
     // Child's global position should change
     global_pos = child->get_global_position();
 
-    // After 90 degree rotation around Y, (1,0,0) becomes (0,0,1) in parent's space
-    // Plus parent's position (10,0,0) = (10, 0, 1)
+    // Right-handed Y rotation: (1,0,0) becomes (0,0,-1). Plus the parent's
+    // position (10,0,0) gives (10, 0, -1).
     if (!APPROX_EQ(global_pos.x, 10, 0.01f) ||
-        !APPROX_EQ(global_pos.z, 1, 0.01f)) {
+        !APPROX_EQ(global_pos.z, -1, 0.01f)) {
         std::cerr << "FAIL: Global position not updated after parent rotation" << std::endl;
-        std::cerr << "  Expected: (10, 0, 1)" << std::endl;
+        std::cerr << "  Expected: (10, 0, -1)" << std::endl;
         std::cerr << "  Got: (" << global_pos.x << ", " << global_pos.y << ", " << global_pos.z << ")" << std::endl;
         delete parent;
         exit(1);
@@ -209,27 +219,72 @@ void test_global_transform() {
 
 void test_look_at() {
     std::cout << "Test: Look at" << std::endl;
-    
+
+    // Godot convention: the node's -Z axis points at the target (global space),
+    // and its Y axis stays aligned with up. Test a node NOT at the origin so a
+    // local-space-only implementation cannot pass by accident.
     Spatial* spatial = new Spatial();
-    spatial->set_position(Vector3(0, 0, 0));
-    
-    // Look at point on X axis
-    spatial->look_at(Vector3(1, 0, 0));
-    
-    // Get forward vector (should point towards target)
-    Vector3 forward = spatial->get_transform() * Vector3(0, 0, 1);
-    
-    // Should be approximately (1, 0, 0)
-    if (!APPROX_EQ(forward.x, 1, 0.01f) || 
-        !APPROX_EQ(forward.y, 0, 0.01f) || 
-        !APPROX_EQ(forward.z, 0, 0.01f)) {
-        std::cerr << "FAIL: Look at didn't orient correctly" << std::endl;
-        std::cerr << "  Expected: (1, 0, 0)" << std::endl;
-        std::cerr << "  Got: (" << forward.x << ", " << forward.y << ", " << forward.z << ")" << std::endl;
+    spatial->set_position(Vector3(5, 0, 0));
+
+    // Look at the world origin: forward must be (-1, 0, 0).
+    spatial->look_at(Vector3(0, 0, 0));
+
+    Transform3D t = spatial->get_global_transform();
+    Vector3 fwd = t.basis * Vector3(0, 0, -1); // global forward axis
+    if (!APPROX_EQ(fwd.x, -1, 0.01f) || !APPROX_EQ(fwd.y, 0, 0.01f) || !APPROX_EQ(fwd.z, 0, 0.01f)) {
+        std::cerr << "FAIL: look_at forward must point at the target" << std::endl;
+        std::cerr << "  Expected: (-1, 0, 0)" << std::endl;
+        std::cerr << "  Got: (" << fwd.x << ", " << fwd.y << ", " << fwd.z << ")" << std::endl;
         delete spatial;
         exit(1);
     }
-    
+
+    // The basis columns are the local axes in world space (row-major storage:
+    // column j is rows[i][j]). Expected for this case: col0=(0,0,-1),
+    // col1=(0,1,0) [up], col2=(1,0,0).
+    Vector3 col0(t.basis.rows[0].x, t.basis.rows[1].x, t.basis.rows[2].x);
+    Vector3 col1(t.basis.rows[0].y, t.basis.rows[1].y, t.basis.rows[2].y);
+    Vector3 col2(t.basis.rows[0].z, t.basis.rows[1].z, t.basis.rows[2].z);
+    if (!APPROX_EQ(col0.x, 0, 0.01f) || !APPROX_EQ(col0.y, 0, 0.01f) || !APPROX_EQ(col0.z, -1, 0.01f)) {
+        std::cerr << "FAIL: look_at right axis incorrect, got (" << col0.x << ", " << col0.y << ", " << col0.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    if (!APPROX_EQ(col1.x, 0, 0.01f) || !APPROX_EQ(col1.y, 1, 0.01f) || !APPROX_EQ(col1.z, 0, 0.01f)) {
+        std::cerr << "FAIL: look_at up axis must stay (0,1,0), got (" << col1.x << ", " << col1.y << ", " << col1.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+    if (!APPROX_EQ(col2.x, 1, 0.01f) || !APPROX_EQ(col2.y, 0, 0.01f) || !APPROX_EQ(col2.z, 0, 0.01f)) {
+        std::cerr << "FAIL: look_at -Z axis must point at the target, got (" << col2.x << ", " << col2.y << ", " << col2.z << ")" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+
+    // Looking along -Z from (0,0,5) to the origin must give the identity basis.
+    spatial->set_position(Vector3(0, 0, 5));
+    spatial->look_at(Vector3(0, 0, 0));
+    t = spatial->get_global_transform();
+    if (!APPROX_EQ(t.basis.rows[0].x, 1, 0.01f) || !APPROX_EQ(t.basis.rows[0].y, 0, 0.01f) ||
+        !APPROX_EQ(t.basis.rows[0].z, 0, 0.01f) ||
+        !APPROX_EQ(t.basis.rows[1].x, 0, 0.01f) || !APPROX_EQ(t.basis.rows[1].y, 1, 0.01f) ||
+        !APPROX_EQ(t.basis.rows[1].z, 0, 0.01f) ||
+        !APPROX_EQ(t.basis.rows[2].x, 0, 0.01f) || !APPROX_EQ(t.basis.rows[2].y, 0, 0.01f) ||
+        !APPROX_EQ(t.basis.rows[2].z, 1, 0.01f)) {
+        std::cerr << "FAIL: look_at along -Z must give the identity basis" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+
+    // A target coinciding with the position is a no-op (no NaNs).
+    spatial->look_at(Vector3(0, 0, 5));
+    t = spatial->get_global_transform();
+    if (!(t.basis.rows[0].x == t.basis.rows[0].x)) { // NaN check
+        std::cerr << "FAIL: look_at at own position must not produce NaNs" << std::endl;
+        delete spatial;
+        exit(1);
+    }
+
     delete spatial;
     std::cout << "PASS" << std::endl;
 }
@@ -245,10 +300,10 @@ void test_to_global_to_local() {
     Vector3 local(1, 0, 0);
     Vector3 global = spatial->to_global(local);
 
-    // After 90 degree Y rotation, (1,0,0) becomes (0,0,1)
-    // Plus position (5,0,0) = (5, 0, 1)
+    // Right-handed Y rotation: (1,0,0) becomes (0,0,-1). Plus position
+    // (5,0,0) gives (5, 0, -1).
     if (!APPROX_EQ(global.x, 5, 0.01f) ||
-        !APPROX_EQ(global.z, 1, 0.01f)) {
+        !APPROX_EQ(global.z, -1, 0.01f)) {
         std::cerr << "FAIL: to_global didn't work correctly" << std::endl;
         delete spatial;
         exit(1);

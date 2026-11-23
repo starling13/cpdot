@@ -99,7 +99,9 @@ static Node* build_scene() {
     cam->set_name("Camera");
     cam->set_fov(60.0f);
     cam->set_position(Vector3(0.0f, 5.0f, 10.0f));
-    cam->set_rotation(Vector3(0.6f, 0.0f, 0.0f));
+    // Negative pitch: in the right-handed convention +X rotation looks up, so
+    // the camera at (0, 5, 10) must pitch down to see the scene.
+    cam->set_rotation(Vector3(-0.6f, 0.0f, 0.0f));
     root->add_child(cam);
 
     // Input logger (demonstrates Engine -> scene input dispatch).

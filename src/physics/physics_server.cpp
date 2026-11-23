@@ -42,11 +42,12 @@ static btTransform to_bullet_transform(const Transform3D& p_t) {
 }
 
 static Transform3D from_bullet_transform(const btTransform& p_xf) {
+    // Bullet's matrix is row-major like ours; copy the rows straight through.
     const btMatrix3x3& m = p_xf.getBasis();
-    Basis basis(
-        Vector3(m.getRow(0).getX(), m.getRow(0).getY(), m.getRow(0).getZ()),
-        Vector3(m.getRow(1).getX(), m.getRow(1).getY(), m.getRow(1).getZ()),
-        Vector3(m.getRow(2).getX(), m.getRow(2).getY(), m.getRow(2).getZ()));
+    Basis basis;
+    basis.rows[0] = Vector3(m.getRow(0).getX(), m.getRow(0).getY(), m.getRow(0).getZ());
+    basis.rows[1] = Vector3(m.getRow(1).getX(), m.getRow(1).getY(), m.getRow(1).getZ());
+    basis.rows[2] = Vector3(m.getRow(2).getX(), m.getRow(2).getY(), m.getRow(2).getZ());
     const btVector3 o = p_xf.getOrigin();
     return Transform3D(basis, Vector3(o.getX(), o.getY(), o.getZ()));
 }

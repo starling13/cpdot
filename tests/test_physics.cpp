@@ -332,11 +332,12 @@ void test_dynamic_box_keeps_orientation_without_drift() {
     // A flat face on a flat floor with no tangential forces exerts no net torque:
     // the 60-degree yaw must survive the round-trip through Bullet untouched.
     // This is the empirical handedness check for the Basis<->btMatrix3x3 mapping.
+    // Right-handed Ry(yaw) has row 0 = (cos, 0, sin).
     const Transform3D t = box_body->get_transform();
     const float c = std::cos(yaw);
     const float s = std::sin(yaw);
     if (!APPROX_EQ(t.basis.rows[0].x, c, 0.01f) || !APPROX_EQ(t.basis.rows[0].y, 0.0f, 0.01f) ||
-        !APPROX_EQ(t.basis.rows[0].z, -s, 0.01f)) {
+        !APPROX_EQ(t.basis.rows[0].z, s, 0.01f)) {
         std::cerr << "FAIL: box orientation must keep its yaw after settling" << std::endl;
         tree->set_root(nullptr);
         delete vp;

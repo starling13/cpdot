@@ -1,6 +1,7 @@
 #ifndef GODOTPP_MATH_HPP
 #define GODOTPP_MATH_HPP
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -171,14 +172,6 @@ public:
     constexpr Quaternion() : x(0), y(0), z(0), w(1) {}
     constexpr Quaternion(float p_x, float p_y, float p_z, float p_w) : x(p_x), y(p_y), z(p_z), w(p_w) {}
 
-    // From axis-angle
-    static Quaternion look_at(const Vector3& p_direction, const Vector3& p_up = Vector3::AXIS_Y) {
-        Vector3 forward = p_direction.normalized();
-        Vector3 right = forward.cross(p_up).normalized();
-        Vector3 up = forward.cross(right);
-        return Quaternion(right.x, right.y, right.z, 0) * Quaternion(up.x, up.y, up.z, 0) + Quaternion(0, 0, 0, 1);
-    }
-
     // From euler angles
     static Quaternion from_euler(const Vector3& e) {
         return Quaternion::from_euler_order(e, 0); // Default order
@@ -307,10 +300,12 @@ public:
         rows[2] = Vector3(0, 0, 1);
     }
 
-    Basis(const Vector3& r0, const Vector3& r1, const Vector3& r2) {
-        rows[0] = r0;
-        rows[1] = r1;
-        rows[2] = r2;
+    // Godot's Basis(x_axis, y_axis, z_axis): the vectors are matrix COLUMNS
+    // (the local axes), not rows.
+    Basis(const Vector3& p_x_axis, const Vector3& p_y_axis, const Vector3& p_z_axis) {
+        rows[0] = Vector3(p_x_axis.x, p_y_axis.x, p_z_axis.x);
+        rows[1] = Vector3(p_x_axis.y, p_y_axis.y, p_z_axis.y);
+        rows[2] = Vector3(p_x_axis.z, p_y_axis.z, p_z_axis.z);
     }
 
     // Static constructors
@@ -323,18 +318,12 @@ public:
     }
 
     static Basis from_quaternion(const Quaternion& q) {
-        return Basis(
-            Vector3(1 - 2 * q.y * q.y - 2 * q.z * q.z, 2 * q.x * q.y - 2 * q.w * q.z, 2 * q.x * q.z + 2 * q.w * q.y),
-            Vector3(2 * q.x * q.y + 2 * q.w * q.z, 1 - 2 * q.x * q.x - 2 * q.z * q.z, 2 * q.y * q.z - 2 * q.w * q.x),
-            Vector3(2 * q.x * q.z - 2 * q.w * q.y, 2 * q.y * q.z + 2 * q.w * q.x, 1 - 2 * q.x * q.x - 2 * q.y * q.y)
-        );
-    }
-
-    static Basis look_at(const Vector3& target, const Vector3& up = Vector3::AXIS_Y) {
-        Vector3 z = -target.normalized();
-        Vector3 x = up.cross(z).normalized();
-        Vector3 y = z.cross(x);
-        return Basis(x, y, z);
+        // Rows of the rotation matrix for v' = q * v * q^-1 (right-handed).
+        Basis b;
+        b.rows[0] = Vector3(1 - 2 * q.y * q.y - 2 * q.z * q.z, 2 * q.x * q.y - 2 * q.w * q.z, 2 * q.x * q.z + 2 * q.w * q.y);
+        b.rows[1] = Vector3(2 * q.x * q.y + 2 * q.w * q.z, 1 - 2 * q.x * q.x - 2 * q.z * q.z, 2 * q.y * q.z - 2 * q.w * q.x);
+        b.rows[2] = Vector3(2 * q.x * q.z - 2 * q.w * q.y, 2 * q.y * q.z + 2 * q.w * q.x, 1 - 2 * q.x * q.x - 2 * q.y * q.y);
+        return b;
     }
 
     // Component access
@@ -343,24 +332,14 @@ public:
 
     // Arithmetic
     Basis operator*(const Basis& b) const {
-        // Standard matrix multiplication for row-based matrices
-        return Basis(
-            Vector3(
-                rows[0].x * b.rows[0].x + rows[0].y * b.rows[1].x + rows[0].z * b.rows[2].x,
-                rows[0].x * b.rows[0].y + rows[0].y * b.rows[1].y + rows[0].z * b.rows[2].y,
-                rows[0].x * b.rows[0].z + rows[0].y * b.rows[1].z + rows[0].z * b.rows[2].z
-            ),
-            Vector3(
-                rows[1].x * b.rows[0].x + rows[1].y * b.rows[1].x + rows[1].z * b.rows[2].x,
-                rows[1].x * b.rows[0].y + rows[1].y * b.rows[1].y + rows[1].z * b.rows[2].y,
-                rows[1].x * b.rows[0].z + rows[1].y * b.rows[1].z + rows[1].z * b.rows[2].z
-            ),
-            Vector3(
-                rows[2].x * b.rows[0].x + rows[2].y * b.rows[1].x + rows[2].z * b.rows[2].x,
-                rows[2].x * b.rows[0].y + rows[2].y * b.rows[1].y + rows[2].z * b.rows[2].y,
-                rows[2].x * b.rows[0].z + rows[2].y * b.rows[1].z + rows[2].z * b.rows[2].z
-            )
-        );
+        // Standard matrix multiplication (rows stored in rows[0..2]).
+        Basis r;
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                r.rows[i][j] = rows[i].x * b.rows[0][j] + rows[i].y * b.rows[1][j] + rows[i].z * b.rows[2][j];
+            }
+        }
+        return r;
     }
 
     Vector3 operator*(const Vector3& v) const {
@@ -374,42 +353,46 @@ public:
 
     // Transform operations
     Basis rotated(const Vector3& axis, float angle) const {
-        // Left-handed rotation matrix (Godot style)
+        // Right-handed rotation about an arbitrary axis (Rodrigues), pre-multiplied.
         float c = std::cos(angle);
         float s = std::sin(angle);
         float t = 1 - c;
         float ax = axis.x, ay = axis.y, az = axis.z;
 
-        // Left-handed rotation matrix (Godot convention)
-        Vector3 r0(t * ax * ax + c, t * ax * ay + s * az, t * ax * az - s * ay);
-        Vector3 r1(t * ax * ay - s * az, t * ay * ay + c, t * ay * az + s * ax);
-        Vector3 r2(t * ax * az + s * ay, t * ay * az - s * ax, t * az * az + c);
-
-        return Basis(r0, r1, r2) * *this;
+        Basis r;
+        r.rows[0] = Vector3(c + ax * ax * t, ax * ay * t - az * s, ax * az * t + ay * s);
+        r.rows[1] = Vector3(ax * ay * t + az * s, c + ay * ay * t, ay * az * t - ax * s);
+        r.rows[2] = Vector3(ax * az * t - ay * s, ay * az * t + ax * s, c + az * az * t);
+        return r * *this;
     }
 
     Basis rotated(const Vector3& euler) const {
+        // Godot's Euler order is YXZ: R = Ry(yaw) * Rx(pitch) * Rz(roll).
         float cx = std::cos(euler.x), sx = std::sin(euler.x);
         float cy = std::cos(euler.y), sy = std::sin(euler.y);
         float cz = std::cos(euler.z), sz = std::sin(euler.z);
 
-        return Basis(
-            Vector3(cy * cz, cy * sz, -sy),
-            Vector3(sx * sy * cz - cx * sz, sx * sy * sz + cx * cz, sx * cy),
-            Vector3(cx * sy * cz + sx * sz, cx * sy * sz - sx * cz, cx * cy)
-        ) * *this;
+        Basis r;
+        r.rows[0] = Vector3(cy * cz + sx * sy * sz, sy * sx * cz - cy * sz, cx * sy);
+        r.rows[1] = Vector3(cx * sz, cx * cz, -sx);
+        r.rows[2] = Vector3(-sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cx * cy);
+        return r * *this;
     }
 
     Basis scaled(const Vector3& scale) const {
-        return Basis(rows[0] * scale.x, rows[1] * scale.y, rows[2] * scale.z);
+        Basis r;
+        r.rows[0] = rows[0] * scale.x;
+        r.rows[1] = rows[1] * scale.y;
+        r.rows[2] = rows[2] * scale.z;
+        return r;
     }
 
     Basis get_rotation_scaled() const {
-        return Basis(
-            rows[0].normalized(),
-            rows[1].normalized(),
-            rows[2].normalized()
-        );
+        Basis r;
+        r.rows[0] = rows[0].normalized();
+        r.rows[1] = rows[1].normalized();
+        r.rows[2] = rows[2].normalized();
+        return r;
     }
 
     Vector3 get_scale() const {
@@ -420,16 +403,29 @@ public:
         return get_rotation_quaternion_from_basis(*this);
     }
 
+    // Inverse of rotated(euler): decompose the matrix in Godot's YXZ order.
     Vector3 get_euler() const {
-        return get_rotation_quaternion().get_euler();
+        float x = std::asin(std::max(-1.0f, std::min(1.0f, -rows[1].z)));
+        if (std::abs(std::cos(x)) > CMP_EPSILON) {
+            return Vector3(
+                x,
+                std::atan2(rows[0].z, rows[2].z),
+                std::atan2(rows[1].x, rows[1].y));
+        }
+        // Gimbal lock (pitch = +/-90 degrees): roll is unobservable; fix it to
+        // zero and solve the yaw from row 0.
+        if (x > 0) {
+            return Vector3(x, std::atan2(rows[0].y, rows[0].x), 0);
+        }
+        return Vector3(x, std::atan2(-rows[0].y, rows[0].x), 0);
     }
 
     Basis transposed() const {
-        return Basis(
-            Vector3(rows[0].x, rows[1].x, rows[2].x),
-            Vector3(rows[0].y, rows[1].y, rows[2].y),
-            Vector3(rows[0].z, rows[1].z, rows[2].z)
-        );
+        Basis r;
+        r.rows[0] = Vector3(rows[0].x, rows[1].x, rows[2].x);
+        r.rows[1] = Vector3(rows[0].y, rows[1].y, rows[2].y);
+        r.rows[2] = Vector3(rows[0].z, rows[1].z, rows[2].z);
+        return r;
     }
 
     Basis inverted() const {
@@ -486,10 +482,6 @@ public:
     // Static constructors
     static Transform3D identity() {
         return Transform3D(Basis::identity(), Vector3::ZERO);
-    }
-
-    static Transform3D look_at(const Vector3& target, const Vector3& up = Vector3::AXIS_Y) {
-        return Transform3D(Basis::look_at(target), Vector3::ZERO);
     }
 
     static Transform3D from_quaternion(const Quaternion& q, const Vector3& pos = Vector3::ZERO) {

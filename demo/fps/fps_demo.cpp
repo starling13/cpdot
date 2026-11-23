@@ -176,9 +176,10 @@ public:
     Camera* get_camera() const { return camera; }
 
     void _process(float p_delta) override {
-        // Mouse look (accumulated deltas applied once per frame).
-        // Yaw sign flipped so mouse-right turns the view right (user preference).
-        yaw_ += yaw_delta_ * k_mouse_sens;
+        // Mouse look (accumulated deltas applied once per frame). In the
+        // right-handed convention positive yaw turns left and positive pitch
+        // looks up, so mouse-right (dx > 0) must decrease yaw.
+        yaw_ -= yaw_delta_ * k_mouse_sens;
         pitch_ -= pitch_delta_ * k_mouse_sens;
         yaw_delta_ = 0.0f;
         pitch_delta_ = 0.0f;

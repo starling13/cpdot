@@ -38,7 +38,8 @@ public:
     // shading "toward the light" vector is its negation.
     Vector3 get_world_emit_direction() const {
         Transform3D gt = get_global_transform();
-        return -gt.basis.rows[2];
+        // Local -Z axis transformed to world space.
+        return -(gt.basis * Vector3::AXIS_Z);
     }
 
     // World-space origin.

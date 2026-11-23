@@ -161,12 +161,19 @@ void Spatial::scale_object_local(const Vector3& p_scale) {
 }
 
 void Spatial::look_at(const Vector3& p_target, const Vector3& p_up) {
-    Vector3 forward = (p_target - transform.origin).normalized();
-    Vector3 right = forward.cross(p_up).normalized();
-    Vector3 up = forward.cross(right);
-    // Basis rows are X, Y, Z axes
-    transform.basis = Basis(right, up, forward);
-    _update_global_transform();
+    // Godot convention: the node's -Z axis points at the target (global space).
+    Transform3D gt = get_global_transform();
+    Vector3 f = (p_target - gt.origin).normalized();
+    if (f.length_squared() < CMP_EPSILON_SQ) return; // target coincides with position
+    Vector3 z = -f;
+    Vector3 x = p_up.cross(z);
+    if (x.length_squared() < CMP_EPSILON_SQ) {
+        // forward parallel to up: any perpendicular axis works as right
+        x = (std::abs(p_up.y) > 0.99f) ? Vector3(1, 0, 0) : p_up.cross(Vector3(0, 1, 0));
+    }
+    x = x.normalized();
+    Vector3 y = z.cross(x);
+    set_global_transform(Transform3D(Basis(x, y, z), gt.origin));
 }
 
 void Spatial::look_at_from_position(const Vector3& p_position, const Vector3& p_target, const Vector3& p_up) {

@@ -85,6 +85,11 @@ add_executable(test_spatial tests/test_spatial.cpp)
 target_link_libraries(test_spatial godotpp_static)
 add_test(NAME TestSpatial COMMAND test_spatial)
 
+# Math core conventions (right-handed YXZ Euler, column Basis ctor).
+add_executable(test_math tests/test_math.cpp)
+target_link_libraries(test_math godotpp_static)
+add_test(NAME TestMath COMMAND test_math)
+
 add_executable(test_mesh tests/test_mesh.cpp)
 target_link_libraries(test_mesh godotpp_static)
 add_test(NAME TestMesh COMMAND test_mesh)
