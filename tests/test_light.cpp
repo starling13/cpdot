@@ -130,11 +130,78 @@ void test_light_info() {
     std::cout << "PASS" << std::endl;
 }
 
+// CPU-side probe of the spotlight cone computation used by the fragment
+// shaders (gl2 + gl3): cone = dot(light->point dir, cone axis), with linear
+// edge falloff between cos_half and 1. Uses the demo's spot setup so the
+// numbers match what the scene actually renders.
+void test_spot_cone_falloff() {
+    std::cout << "Test: spotlight cone sign + edge falloff (shader math probe)" << std::endl;
+
+    // Same setup as demo/main.cpp: spot at (0,8,5), rotated -90 deg about X so
+    // the emit direction (local -Z) points straight down.
+    Spotlight* spot = new Spotlight();
+    spot->set_position(Vector3(0.0f, 8.0f, 5.0f));
+    spot->set_rotation(Vector3(-PI * 0.5f, 0.0f, 0.0f));
+    spot->set_spot_angle(60.0f); // half-angle 30 deg
+    LightInfo li = spot->to_light_info();
+    delete spot;
+
+    const Vector3 pos = li.position;
+    const Vector3 axis = li.direction.normalized();
+    const float cos_half = li.cos_angle;
+
+    if (!APPROX_EQ(axis.x, 0.0f, 1e-4f) || !APPROX_EQ(axis.y, -1.0f, 1e-4f) ||
+        !APPROX_EQ(axis.z, 0.0f, 1e-4f)) {
+        std::cerr << "FAIL: demo spot emit direction must be (0,-1,0), got ("
+                  << axis.x << ", " << axis.y << ", " << axis.z << ")" << std::endl;
+        exit(1);
+    }
+
+    auto falloff = [&](const Vector3& p) {
+        const float cone = (p - pos).normalized().dot(axis);
+        float f = (cone - cos_half) / (1.0f - cos_half);
+        if (f < 0.0f) f = 0.0f;
+        if (f > 1.0f) f = 1.0f;
+        return f;
+    };
+
+    // On-axis point below the spot: full intensity.
+    if (!APPROX_EQ(falloff(Vector3(0.0f, 3.0f, 5.0f)), 1.0f, 1e-4f)) {
+        std::cerr << "FAIL: on-axis point must give falloff 1" << std::endl;
+        exit(1);
+    }
+
+    // Point exactly at the half-angle boundary (30 deg off axis): ~zero.
+    const Vector3 edge_dir(std::sin(PI / 6.0f), -std::cos(PI / 6.0f), 0.0f);
+    if (!APPROX_EQ(falloff(pos + edge_dir * 10.0f), 0.0f, 0.01f)) {
+        std::cerr << "FAIL: boundary point must give ~zero falloff" << std::endl;
+        exit(1);
+    }
+
+    // Mid-cone point (15 deg off axis): strictly between 0 and 1.
+    const Vector3 mid_dir(std::sin(PI / 12.0f), -std::cos(PI / 12.0f), 0.0f);
+    const float mid = falloff(pos + mid_dir * 10.0f);
+    if (mid <= 0.0f || mid >= 1.0f) {
+        std::cerr << "FAIL: mid-cone point must give falloff in (0,1), got " << mid << std::endl;
+        exit(1);
+    }
+
+    // Point outside the cone (90 deg off axis): clamped to zero — with the old
+    // sign-inverted formula this case was fine but every INSIDE-cone point hit 0.
+    if (!APPROX_EQ(falloff(Vector3(8.0f, 8.0f, 5.0f)), 0.0f, 1e-6f)) {
+        std::cerr << "FAIL: outside-cone point must give zero falloff" << std::endl;
+        exit(1);
+    }
+
+    std::cout << "PASS" << std::endl;
+}
+
 int main() {
     std::cout << "=== GodotPP Light Tests ===" << std::endl;
     std::cout << std::endl;
 
     test_light_info();
+    test_spot_cone_falloff();
 
     std::cout << std::endl;
     std::cout << "All tests passed!" << std::endl;
