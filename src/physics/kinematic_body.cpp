@@ -16,24 +16,41 @@ bool KinematicBody::get_move_lock(int p_axis) const {
     return (p_axis >= 0 && p_axis < 3) ? move_lock[p_axis] : false;
 }
 
-// Translate the node by p_linear_velocity in world units and return the new
-// global position. Kinematic bodies are node-driven, so this is a plain
-// transform update; the server copies the node transform into the Bullet body
-// on the next advance().
+// Zero out the locked components of a motion vector (axis_lock and move_lock).
+static Vector3 apply_motion_locks(const KinematicBody* p_body, const Vector3& p_v) {
+    Vector3 v = p_v;
+    for (int i = 0; i < 3; ++i) {
+        if (p_body->get_axis_lock(i) || p_body->get_move_lock(i)) {
+            if (i == 0) v.x = 0.0f;
+            else if (i == 1) v.y = 0.0f;
+            else v.z = 0.0f;
+        }
+    }
+    return v;
+}
+
 Vector3 KinematicBody::move_and_slide(const Vector3& p_linear_velocity,
                                      const Vector3& p_up, const Vector3& p_slide) {
     (void)p_up;
     (void)p_slide;
-    translate(p_linear_velocity);
+    const Vector3 motion = apply_motion_locks(this, p_linear_velocity);
+
+    // The server sweeps the Bullet body against every other body and returns
+    // the resolved motion plus surface contacts.
+    KinematicMoveResult res = PhysicsServer::get_singleton()->move_kinematic(this, motion);
+
+    // The node is the source of truth for kinematic bodies: apply the resolved
+    // motion (the server already moved the Bullet body to match).
+    translate(res.applied_motion);
+    update_contact_state(res.contacts);
     return get_global_position();
 }
 
 Vector3 KinematicBody::move_and_slide_with_snap(const Vector3& p_linear_velocity,
                                                 const Vector3& p_snap,
                                                 const Vector3& p_up) {
-    (void)p_snap;
-    (void)p_up;
-    return move_and_slide(p_linear_velocity);
+    (void)p_snap; // accepted for API fidelity; no gravity snapping in this engine
+    return move_and_slide(p_linear_velocity, p_up);
 }
 
 Vector3 KinematicBody::move_and_collide(const Vector3& p_rel_vec,
@@ -41,50 +58,37 @@ Vector3 KinematicBody::move_and_collide(const Vector3& p_rel_vec,
                                         bool p_exclude_raycast) {
     (void)p_infinite_inertia;
     (void)p_exclude_raycast;
-    translate(p_rel_vec);
+    const Vector3 motion = apply_motion_locks(this, p_rel_vec);
+
+    KinematicMoveResult res = PhysicsServer::get_singleton()->move_kinematic(this, motion);
+    translate(res.applied_motion);
+    update_contact_state(res.contacts);
     return get_global_position();
 }
 
-// Simplified contact queries: raycast a short segment from the body origin in
-// the -Y, +Y, and horizontal directions and see if we hit something.
-static inline bool kinematic_ray_hit(const Vector3& p_origin, const Vector3& p_dir,
-                                    int p_mask, const PhysicsBody* p_body) {
-    PhysicsServer* server = PhysicsServer::get_singleton();
-    if (!server) {
-        return false;
+// Summarize the contacts of a move into floor/wall/ceiling state. A contact
+// normal within 45 degrees of vertical counts as floor (pointing up) or
+// ceiling (pointing down); anything else is a wall.
+void KinematicBody::update_contact_state(const std::vector<KinematicContact>& p_contacts) {
+    contact_count = static_cast<int>(p_contacts.size());
+    on_floor_ = false;
+    on_wall_ = false;
+    on_ceiling_ = false;
+    floor_normal_ = Vector3::ZERO;
+
+    const float cos45 = 0.7071f;
+    for (const KinematicContact& c : p_contacts) {
+        if (c.normal.y > cos45) {
+            on_floor_ = true;
+            if (c.normal.y > floor_normal_.y) {
+                floor_normal_ = c.normal;
+            }
+        } else if (c.normal.y < -cos45) {
+            on_ceiling_ = true;
+        } else {
+            on_wall_ = true;
+        }
     }
-    const float len = 0.02f;
-    RaycastResult res = server->raycast(p_origin, p_origin + p_dir * len, p_mask, p_body);
-    return res.hit;
-}
-
-bool KinematicBody::is_on_floor() const {
-    return kinematic_ray_hit(get_global_position(), Vector3(0, -1, 0), 0xFFFFFFFF, this);
-}
-
-bool KinematicBody::is_on_ceiling() const {
-    return kinematic_ray_hit(get_global_position(), Vector3(0, 1, 0), 0xFFFFFFFF, this);
-}
-
-bool KinematicBody::is_on_wall() const {
-    const Vector3 gp = get_global_position();
-    // Probe the four horizontal directions.
-    bool hit = false;
-    const Vector3 dirs[4] = {
-        Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1),
-    };
-    for (int i = 0; i < 4 && !hit; ++i) {
-        hit = kinematic_ray_hit(gp, dirs[i], 0xFFFFFFFF, this);
-    }
-    return hit;
-}
-
-Vector3 KinematicBody::get_floor_normal() const {
-    // A simple approximation: if we're on the floor, the normal is +Y.
-    if (is_on_floor()) {
-        return Vector3(0, 1, 0);
-    }
-    return Vector3::ZERO;
 }
 
 } // namespace godot

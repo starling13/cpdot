@@ -37,6 +37,9 @@ private:
     // The shape-owner id this node registered with its parent (or -1 if not
     // attached to a CollisionObject parent).
     int parent_owner_id{-1};
+    // Parent captured at _enter_tree time: by the time _exit_tree runs, Node has
+    // already cleared get_parent(), so it cannot be looked up there.
+    CollisionObject* registered_parent_{nullptr};
 };
 
 } // namespace godot

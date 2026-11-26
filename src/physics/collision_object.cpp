@@ -86,6 +86,10 @@ bool CollisionObject::is_shape_owner_disabled(int p_owner) const {
     return it->second.disabled;
 }
 
+void CollisionObject::remove_shape_owner(int p_owner) {
+    shape_owners.erase(p_owner);
+}
+
 void CollisionObject::shape_owner_clear_shapes(int p_owner) {
     auto it = shape_owners.find(p_owner);
     if (it == shape_owners.end()) {

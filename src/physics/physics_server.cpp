@@ -23,6 +23,11 @@ struct PhysicsServer::BodyState {
     bool built_dynamic{false};
     float built_mass{-1.0f};
     std::vector<ShapeEntry> built_shapes;
+
+    // Damping applied in place (no rebuild needed). This stripped Bullet build
+    // has no per-body friction/restitution API, so only damping is tracked.
+    float built_linear_damping{-1.0f};
+    float built_angular_damping{-1.0f};
 };
 
 // ---------------------------------------------------------------------------
@@ -123,13 +128,14 @@ static bool shapes_changed(const std::vector<ShapeEntry>& p_built,
         if (p_built[i].shape.get_ptr() != p_current[i].shape.get_ptr()) {
             return true;
         }
-        // A moved/rotated CollisionShape changes the shape's local offset.
-        if (!(p_built[i].transform.origin == p_current[i].transform.origin)) {
+        // A moved OR rotated CollisionShape changes the shape's local offset.
+        if (!(p_built[i].transform == p_current[i].transform)) {
             return true;
         }
     }
     return false;
 }
+
 
 // ---------------------------------------------------------------------------
 // Body (re)creation
@@ -181,6 +187,25 @@ void PhysicsServer::create_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world
     // This drives both the simulation (layer-based collision) and the raycast
     // (a ray with mask M hits bodies whose layer is in M).
     p_world->addRigidBody(p_s.body, node->get_collision_layer(), node->get_collision_mask());
+
+    apply_dynamics(p_s);
+}
+
+// Apply the node's dynamics properties to an existing Bullet body in place
+// (no rebuild). This stripped Bullet build has no per-body friction or
+// restitution API, so only damping can be applied; friction/bounce stay stored
+// on the node. Constant velocities are injected per step instead (see
+// advance_stepped).
+void PhysicsServer::apply_dynamics(BodyState& p_s) {
+    if (!p_s.body || !p_s.node->is_dynamic()) {
+        return;
+    }
+    const RigidBody* rb = dynamic_cast<const RigidBody*>(p_s.node);
+    const float lin = rb ? rb->get_linear_damping() : 0.0f;
+    const float ang = rb ? rb->get_angular_damping() : 0.0f;
+    p_s.body->setDamping(lin, ang);
+    p_s.built_linear_damping = lin;
+    p_s.built_angular_damping = ang;
 }
 
 // ---------------------------------------------------------------------------
@@ -265,8 +290,9 @@ int PhysicsServer::advance_stepped(float p_frame_dt, const std::function<void(fl
         accumulator = max_catchup; // a long frame drops time instead of spiraling
     }
 
-    // Pick up property changes (dynamic-ness/mass/shape) since the last advance,
-    // once per frame rather than per physics step.
+    // Pick up property changes since the last advance, once per frame rather
+    // than per physics step: dynamic-ness/mass/shape trigger a rebuild,
+    // damping is applied in place.
     for (auto& s : bodies) {
         const bool expected_dynamic = s.node->is_dynamic();
         const float expected_mass = expected_dynamic ? s.node->get_mass() : 0.0f;
@@ -278,6 +304,12 @@ int PhysicsServer::advance_stepped(float p_frame_dt, const std::function<void(fl
         if (changed) {
             free_body(s, world);
             create_body(s, world);
+        } else if (s.node->is_dynamic()) {
+            const RigidBody* rb = dynamic_cast<const RigidBody*>(s.node);
+            if (rb && (std::abs(rb->get_linear_damping() - s.built_linear_damping) > 1e-6f ||
+                       std::abs(rb->get_angular_damping() - s.built_angular_damping) > 1e-6f)) {
+                apply_dynamics(s);
+            }
         }
     }
 
@@ -287,6 +319,26 @@ int PhysicsServer::advance_stepped(float p_frame_dt, const std::function<void(fl
             sync_node_to_body(s);
         }
         world->stepSimulation(fixed_step_, 0);
+        // Constant velocities (Godot RigidBody property): re-injected after
+        // every step so a body driven this way never comes to rest. This build
+        // has no deactivation, so plain injection is sufficient.
+        for (auto& s : bodies) {
+            if (!s.body || !s.node->is_dynamic()) {
+                continue;
+            }
+            const RigidBody* rb = dynamic_cast<const RigidBody*>(s.node);
+            if (!rb) {
+                continue;
+            }
+            const Vector3 cl = rb->get_constant_linear_velocity();
+            const Vector3 ca = rb->get_constant_angular_velocity();
+            if (cl != Vector3::ZERO) {
+                s.body->setLinearVelocity(btVector3(cl.x, cl.y, cl.z));
+            }
+            if (ca != Vector3::ZERO) {
+                s.body->setAngularVelocity(btVector3(ca.x, ca.y, ca.z));
+            }
+        }
         for (auto& s : bodies) {
             sync_body_to_node(s);
         }
@@ -359,10 +411,174 @@ RaycastResult PhysicsServer::raycast(const Vector3& p_from, const Vector3& p_to,
     return res;
 }
 
+KinematicMoveResult PhysicsServer::move_kinematic(PhysicsBody* p_node, const Vector3& p_motion) {
+    KinematicMoveResult result;
+    if (!world || !p_node) {
+        return result;
+    }
+
+    BodyState* st = nullptr;
+    for (auto& s : bodies) {
+        if (s.node == p_node) {
+            st = &s;
+            break;
+        }
+    }
+    // Unregistered, or no collision shape: nothing to collide against.
+    if (!st || !st->body || !st->body->getCollisionShape()) {
+        result.applied_motion = p_motion;
+        return result;
+    }
+
+    btRigidBody* body = st->body;
+    // Overlap beyond this blocks the motion (a body resting exactly on a
+    // surface only "touches" within float noise and must not be blocked).
+    const float k_block_eps = 1e-3f;
+    // Within this of a surface counts as a contact for the node's state.
+    const float k_touch_eps = 2e-3f;
+
+    // True if the query body (at its current transform) overlaps anything by
+    // more than k_block_eps. Verified on this Bullet build: contactTest skips
+    // the query object itself, and works with a temporarily changed world
+    // transform without any broadphase refresh.
+    struct BlockingProbe : public btCollisionWorld::ContactResultCallback {
+        const btRigidBody* self;
+        float block_eps;
+        bool blocking{false};
+
+        BlockingProbe(const btRigidBody* p_self, float p_block_eps)
+            : self(p_self), block_eps(p_block_eps) {}
+
+        btScalar addSingleResult(btManifoldPoint& cp, const btCollisionObjectWrapper* w0, int, int,
+                                 const btCollisionObjectWrapper* w1, int, int) override {
+            // The query body is always one of the two bodies in a contact, so
+            // there is no self-contact to skip; every callback invocation is a
+            // genuine contact against another body.
+            if (cp.getDistance() < -block_eps) {
+                blocking = true;
+            }
+            return 1.f;
+        }
+    };
+
+    // Collects surface contacts within k_touch_eps. Verified on this Bullet
+    // build: colObj0 is always the query and m_normalWorldOnB points from the
+    // obstacle toward it, i.e. away from the obstacle - exactly what the node's
+    // floor/wall/ceiling state needs.
+    struct ContactCollector : public btCollisionWorld::ContactResultCallback {
+        const btRigidBody* self;
+        float touch_eps;
+        std::vector<KinematicContact>* out;
+
+        ContactCollector(const btRigidBody* p_self, float p_touch_eps, std::vector<KinematicContact>* p_out)
+            : self(p_self), touch_eps(p_touch_eps), out(p_out) {}
+
+        btScalar addSingleResult(btManifoldPoint& cp, const btCollisionObjectWrapper* w0, int, int,
+                                 const btCollisionObjectWrapper* w1, int, int) override {
+            // The query body is always one of the two bodies in a contact, so
+            // there is no self-contact to skip; every callback invocation is a
+            // genuine contact against another body.
+            if (cp.getDistance() >= touch_eps || out->size() >= 32) {
+                return 1.f; // not close enough to count / bounded storage
+            }
+            KinematicContact c;
+            // m_normalWorldOnB points from the obstacle toward the querying
+            // body (verified on this build: a box resting on a floor gives
+            // normal (0,1,0); a box against a right-hand wall gives (-1,0,0))
+            // - exactly Godot's convention for floor/wall/ceiling state.
+            c.normal = Vector3(cp.m_normalWorldOnB.getX(), cp.m_normalWorldOnB.getY(),
+                               cp.m_normalWorldOnB.getZ());
+            c.position = Vector3(cp.m_positionWorldOnA.getX(), cp.m_positionWorldOnA.getY(),
+                                 cp.m_positionWorldOnA.getZ());
+            out->push_back(c);
+            return 1.f;
+        }
+    };
+
+    std::vector<KinematicContact> contacts;
+
+    // No motion: just refresh the contact state at the current pose (a body
+    // standing on a surface keeps reporting it).
+    if (p_motion.length() <= 1e-6f) {
+        ContactCollector collector(body, k_touch_eps, &contacts);
+        world->contactTest(body, collector);
+        result.contacts.swap(contacts);
+        return result;
+    }
+
+    const int max_slide_iters = 4;
+    Vector3 applied = Vector3::ZERO;
+    Vector3 remaining = p_motion;
+
+    for (int iter = 0; iter < max_slide_iters && remaining.length() > 1e-6f; ++iter) {
+        const btTransform start_xf = body->getWorldTransform();
+        auto place_at = [&](float t) {
+            body->setWorldTransform(btTransform(
+                start_xf.getBasis(),
+                start_xf.getOrigin() + btVector3(remaining.x * t, remaining.y * t, remaining.z * t)));
+        };
+
+        // Is the full motion clear? (Touching within tolerance does not block.)
+        place_at(1.0f);
+        {
+            BlockingProbe probe(body, k_block_eps);
+            world->contactTest(body, probe);
+            if (!probe.blocking) {
+                applied += remaining;
+                ContactCollector collector(body, k_touch_eps, &contacts);
+                world->contactTest(body, collector);
+                break; // final position already set by place_at(1.0f)
+            }
+        }
+
+        // Bisection: furthest t in [0, 1] without blocking overlap. The start
+        // pose (t = 0) is assumed non-blocking - a body resting on a surface
+        // only touches within tolerance.
+        float lo = 0.0f, hi = 1.0f;
+        const float span = remaining.length();
+        for (int i = 0; i < 24 && (hi - lo) * span > span * 1e-4f; ++i) {
+            const float mid = 0.5f * (lo + hi);
+            place_at(mid);
+            BlockingProbe probe(body, k_block_eps);
+            world->contactTest(body, probe);
+            if (probe.blocking) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+
+        applied += remaining * lo;
+        place_at(lo);
+        std::vector<KinematicContact> iter_contacts;
+        {
+            ContactCollector collector(body, k_touch_eps, &iter_contacts);
+            world->contactTest(body, collector);
+        }
+        contacts.insert(contacts.end(), iter_contacts.begin(), iter_contacts.end());
+
+        // Slide: drop the into-surface component of whatever is left.
+        Vector3 rest = remaining * (1.0f - lo);
+        bool slid = false;
+        for (const KinematicContact& c : iter_contacts) {
+            const float d = rest.dot(c.normal);
+            if (d < 0.0f) {
+                rest -= c.normal * d;
+                slid = true;
+            }
+        }
+        remaining = slid ? rest : Vector3::ZERO;
+    }
+
+    result.applied_motion = applied;
+    result.contacts.swap(contacts);
+    return result;
+}
+
 void PhysicsServer::shutdown() {
     for (auto& s : bodies) {
-        delete s.body; // btRigidBody frees its collision shape with it
-        s.body = nullptr;
+        free_body(s, world); // removeRigidBody + delete; the body must leave the
+                             // world before it is destroyed
     }
     bodies.clear();
     // Teardown in reverse creation order; the world does not own any of these.

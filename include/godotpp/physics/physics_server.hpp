@@ -30,6 +30,18 @@ struct RaycastResult {
     int object_id{-1};                 // index of the body hit (-1 = none)
 };
 
+// A single surface contact found during a kinematic move (world space).
+struct KinematicContact {
+    Vector3 normal{Vector3::ZERO};   // points away from the obstacle, toward the moving body
+    Vector3 position{Vector3::ZERO}; // world-space contact point
+};
+
+// Result of PhysicsServer::move_kinematic().
+struct KinematicMoveResult {
+    Vector3 applied_motion{Vector3::ZERO}; // motion actually applied (<= requested)
+    std::vector<KinematicContact> contacts; // surface contacts at the stop positions
+};
+
 // PhysicsServer - the physics backend singleton (Godot 3.x:
 // servers/physics_server.h).
 //
@@ -89,6 +101,18 @@ public:
     RaycastResult raycast(const Vector3& p_from, const Vector3& p_to,
                           int p_mask = 0xFFFFFFFF, const PhysicsBody* p_exclude = nullptr) const;
 
+    // Move a registered kinematic body by p_motion (world-space translation),
+    // resolving collisions against every other body in the world. This Bullet
+    // build has no sweep API, so the motion is resolved with bisection over
+    // discrete contactTest queries: find the furthest position along the
+    // motion that does not overlap beyond a small tolerance, collect surface
+    // contacts there (within a touch epsilon), then slide the remaining
+    // motion tangent to the blocking normals for up to a few iterations. The
+    // body's Bullet transform is left at the final position; the caller must
+    // apply result.applied_motion to the node (the node is the source of truth
+    // for kinematic bodies).
+    KinematicMoveResult move_kinematic(PhysicsBody* p_node, const Vector3& p_motion);
+
 private:
     PhysicsServer();
 
@@ -98,6 +122,7 @@ private:
     // Per-body backend helpers, defined in the .cpp where Bullet is visible.
     static void free_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world);
     static void create_body(BodyState& p_s, btDiscreteDynamicsWorld* p_world);
+    static void apply_dynamics(BodyState& p_s);
     static void sync_node_to_body(BodyState& p_s);
     static void sync_body_to_node(BodyState& p_s);
 

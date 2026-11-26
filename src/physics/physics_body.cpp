@@ -1,4 +1,5 @@
 #include "godotpp/physics/physics_body.hpp"
+#include "godotpp/physics/collision_shape.hpp"
 #include "godotpp/physics/physics_server.hpp"
 
 namespace godot {
@@ -21,8 +22,20 @@ std::vector<ShapeEntry> PhysicsBody::collect_shapes() const {
         e.transform = Transform3D::identity();
         out.push_back(e);
     }
-    auto owners = get_shape_entries();
-    out.insert(out.end(), owners.begin(), owners.end());
+    // CollisionShape children are the live source of their shapes and local
+    // transforms: a moved/rotated/re-shape-d child updates its collider on the
+    // next advance() without re-entering the tree (the shape-owner entries kept
+    // by _enter_tree remain for API fidelity but are not what the server reads).
+    for (const Node* child : get_children()) {
+        const CollisionShape* cs = dynamic_cast<const CollisionShape*>(child);
+        if (!cs || cs->is_disabled() || cs->get_shape().is_null()) {
+            continue;
+        }
+        ShapeEntry e;
+        e.shape = cs->get_shape();
+        e.transform = cs->get_transform();
+        out.push_back(e);
+    }
     return out;
 }
 

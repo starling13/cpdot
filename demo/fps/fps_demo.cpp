@@ -205,26 +205,9 @@ public:
             float sp = input_.key_shift ? k_sprint_speed : k_walk_speed;
             Vector3 world_dir = get_global_transform().basis * local;
 
-            // move_and_slide() here is a plain transform update (no collision
-            // resolution), so we detect the first obstacle along the move
-            // direction with a raycast and stop short of it (capsule radius
-            // margin).
-            float max_dist = sp * p_delta + 0.5f;
-            float move_dist = max_dist;
-            PhysicsServer* server = PhysicsServer::get_singleton();
-            if (server) {
-                RaycastResult res = server->raycast(
-                    get_global_position(),
-                    get_global_position() + world_dir * max_dist,
-                    0xFFFFFFFF, this);
-                if (res.hit) {
-                    move_dist = res.distance - k_capsule_radius;
-                    if (move_dist < 0.0f) move_dist = 0.0f;
-                }
-            }
-            if (move_dist > 0.0f) {
-                move_and_slide(world_dir * move_dist);
-            }
+            // move_and_slide() resolves collisions against the room and the
+            // objects (sweep + slide), so no manual raycast is needed.
+            move_and_slide(world_dir * sp * p_delta);
         }
 
         // Keep standing on the floor (kinematic body => fixed height, no gravity).
@@ -241,7 +224,6 @@ private:
     // Capsule center height (bottom at y=0). The camera sits just above the
     // capsule top so the first-person view looks out, not into the body.
     static constexpr float k_player_height = 0.7f;
-    static constexpr float k_capsule_radius = 0.3f;
 
     Camera* camera{nullptr};
     SDLWindow::InputState input_;

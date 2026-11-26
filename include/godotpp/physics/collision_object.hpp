@@ -67,6 +67,9 @@ public:
     void shape_owner_set_disabled(int p_owner, bool p_disabled);
     bool is_shape_owner_disabled(int p_owner) const;
     void shape_owner_clear_shapes(int p_owner);
+    // Remove a shape owner entirely (CollisionShape::_exit_tree), so re-entering
+    // the tree does not leak a stale entry.
+    void remove_shape_owner(int p_owner);
 
     // Flat (shape, local_transform) pairs over every owner, in creation order.
     // This is what the physics server consumes to build Bullet bodies.
