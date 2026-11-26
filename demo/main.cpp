@@ -371,11 +371,14 @@ int main() {
         camera->set_position(position);
         camera->look_at(target);
 
-        tree.process(dt);
+        // Godot frame order: input -> physics (fixed 1/60 s steps, with an
+        // accumulator inside the server) -> process -> render. Runs before
+        // rendering so a frame draws the just-simulated positions.
+        PhysicsServer::get_singleton()->advance_stepped(dt, [&](float step) {
+            tree.physics_process(step);
+        });
 
-        // Physics: fixed 1/60 s steps with an accumulator inside the server.
-        // Runs before rendering so a frame draws the just-simulated positions.
-        PhysicsServer::get_singleton()->advance(dt);
+        tree.process(dt);
 
         if (input.width > 0 && input.height > 0) {
             root_viewport->update_viewport_size(input.width, input.height);

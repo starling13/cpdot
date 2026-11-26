@@ -249,9 +249,13 @@ void PhysicsServer::set_fixed_step(float p_dt) {
 }
 
 void PhysicsServer::advance(float p_frame_dt) {
+    advance_stepped(p_frame_dt, nullptr);
+}
+
+int PhysicsServer::advance_stepped(float p_frame_dt, const std::function<void(float)>& p_on_step) {
     // NaN or non-positive deltas are a no-op.
     if (!(p_frame_dt > 0.0f)) {
-        return;
+        return 0;
     }
     ensure_world();
 
@@ -277,6 +281,7 @@ void PhysicsServer::advance(float p_frame_dt) {
         }
     }
 
+    int steps = 0;
     while (accumulator >= fixed_step_) {
         for (auto& s : bodies) {
             sync_node_to_body(s);
@@ -285,8 +290,13 @@ void PhysicsServer::advance(float p_frame_dt) {
         for (auto& s : bodies) {
             sync_body_to_node(s);
         }
+        if (p_on_step) {
+            p_on_step(fixed_step_);
+        }
         accumulator -= fixed_step_;
+        ++steps;
     }
+    return steps;
 }
 
 RaycastResult PhysicsServer::raycast(const Vector3& p_from, const Vector3& p_to,

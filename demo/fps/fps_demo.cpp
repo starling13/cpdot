@@ -472,10 +472,13 @@ int main() {
         player->set_mouse_delta(input.mouse_dx, input.mouse_dy);
         player->set_input(input);
 
-        tree.process(dt);
+        // Godot frame order: input -> physics (fixed 1/60 s steps, with an
+        // accumulator inside the server) -> process -> render.
+        PhysicsServer::get_singleton()->advance_stepped(dt, [&](float step) {
+            tree.physics_process(step);
+        });
 
-        // Physics: fixed 1/60 s steps with the accumulator inside the server.
-        PhysicsServer::get_singleton()->advance(dt);
+        tree.process(dt);
 
         if (input.width > 0 && input.height > 0) {
             root_viewport->update_viewport_size(input.width, input.height);

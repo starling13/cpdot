@@ -356,11 +356,26 @@ void Node::_set_inside_tree_recursive(Node* p_node, bool p_value) {
 
 // SceneTree implementation
 SceneTree* SceneTree::singleton = nullptr;
+SceneTree* SceneTree::active_tree_ = nullptr;
 
 SceneTree::SceneTree() {
 }
 
+void SceneTree::set_active_tree(SceneTree* p_tree) {
+    active_tree_ = p_tree;
+}
+
+SceneTree* SceneTree::get_active_tree() {
+    return active_tree_;
+}
+
 SceneTree* SceneTree::get_singleton() {
+    // A running Engine registers its own tree as the active one so app code
+    // and the engine share a single scene. Without an active tree (tests,
+    // standalone use) fall back to the lazily created standalone instance.
+    if (active_tree_) {
+        return active_tree_;
+    }
     if (!singleton) {
         singleton = new SceneTree();
     }

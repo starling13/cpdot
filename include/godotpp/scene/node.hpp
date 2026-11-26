@@ -170,8 +170,18 @@ public:
 
     String get_class_name() const override { return "SceneTree"; }
 
+    // The active tree for app code. Returns the tree a running Engine
+    // registered via set_active_tree() while it is alive; without one (tests,
+    // standalone use) falls back to a lazily created standalone instance that
+    // is intentionally never deleted.
     static SceneTree* get_singleton();
-    
+
+    // Register the tree owned by a running Engine as THE active tree so
+    // get_singleton() returns it instead of a separate standalone instance.
+    // Pass nullptr to unregister (the Engine does this in its destructor).
+    static void set_active_tree(SceneTree* p_tree);
+    static SceneTree* get_active_tree();
+
     void set_root(Node* p_root);
     Node* get_root() const { return root; }
     
@@ -196,8 +206,9 @@ public:
     void _process_queued_frees();
 
 private:
-    static SceneTree* singleton;
-    
+    static SceneTree* singleton;     // standalone fallback (never deleted)
+    static SceneTree* active_tree_;  // registered by a running Engine, if any
+
     Node* root{nullptr};
     bool paused{false};
     List<Node*> queued_for_free;

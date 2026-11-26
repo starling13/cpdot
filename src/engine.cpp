@@ -15,11 +15,27 @@ static long long now_ms() {
                std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+Engine::Engine() {
+    // Make SceneTree::get_singleton() return this engine's tree for the
+    // lifetime of the engine (cleared in the destructor).
+    SceneTree::set_active_tree(&scene_tree_);
+}
+
 Engine::~Engine() {
     if (physics_thread_.joinable()) {
         quit_ = true;
         physics_thread_.join();
     }
+    // Only clear the registration if we are still the active engine.
+    if (SceneTree::get_active_tree() == &scene_tree_) {
+        SceneTree::set_active_tree(nullptr);
+    }
+}
+
+int Engine::pump_physics(SceneTree& p_tree, float p_dt) {
+    return PhysicsServer::get_singleton()->advance_stepped(p_dt, [&](float step) {
+        p_tree.physics_process(step);
+    });
 }
 
 void Engine::render_loop(SDLWindow& p_window) {
@@ -40,17 +56,17 @@ void Engine::render_loop(SDLWindow& p_window) {
         }
         scene_tree_.dispatch_input(input);
 
-        // Scene process (node _process / _physics_process).
-        scene_tree_.process(dt);
-
-        // Physics: fixed step via the server's accumulator (single-threaded
-        // mode) — in two-threaded mode the physics thread owns advance().
+        // Godot frame order: input -> physics (fixed steps) -> process -> render.
+        // In SINGLE mode the render thread pumps physics here; in TWO_THREADS
+        // the physics thread owns pump_physics(). Each fixed step advances the
+        // server and then runs _physics_process(step).
         if (thread_model_ == SINGLE) {
-            {
-                std::lock_guard<std::mutex> lock(scene_mutex_);
-                PhysicsServer::get_singleton()->advance(dt);
-            }
+            std::lock_guard<std::mutex> lock(scene_mutex_);
+            pump_physics(scene_tree_, dt);
         }
+
+        // Scene process (node _process, variable delta).
+        scene_tree_.process(dt);
 
         // Render (scene state read under the lock so a concurrent physics
         // thread in TWO_THREADS mode can't tear a frame).
@@ -59,6 +75,12 @@ void Engine::render_loop(SDLWindow& p_window) {
             viewport_->render_frame();
         }
         p_window.swap_buffers();
+
+        // Deferred deletes (Node::queue_free) at the end of each frame.
+        {
+            std::lock_guard<std::mutex> lock(scene_mutex_);
+            scene_tree_._process_queued_frees();
+        }
 
         // Target frame rate.
         long long frame_time = now_ms() - now;
@@ -77,7 +99,7 @@ void Engine::physics_loop() {
     while (!quit_) {
         {
             std::lock_guard<std::mutex> lock(scene_mutex_);
-            PhysicsServer::get_singleton()->advance(step);
+            pump_physics(scene_tree_, step);
         }
 
         long long now = now_ms();

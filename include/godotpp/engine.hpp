@@ -19,7 +19,7 @@ class SDLWindow;
 // hands it to the Engine; the Engine drives input, physics and rendering.
 //
 // Thread model (Godot-like, selectable):
-//   SINGLE      - one thread; input -> physics (fixed step via accumulator) ->
+//   SINGLE      - one thread; input -> physics (fixed steps) -> process ->
 //                 render, all in one frame loop.
 //   TWO_THREADS - a render thread (input + draw, at render_fps) and a separate
 //                 physics thread (fixed step). Scene state is mutex-protected.
@@ -30,12 +30,24 @@ public:
         TWO_THREADS = 1,
     };
 
-    Engine() = default;
+    // Registers this engine's tree as the active one for
+    // SceneTree::get_singleton() (cleared in the destructor).
+    Engine();
     ~Engine();
 
     // Scene
     void set_root(Node* p_root) { root_ = p_root; }
     Node* get_root() const { return root_; }
+
+    // The SceneTree this engine drives. While the engine is alive it is also
+    // what SceneTree::get_singleton() returns (registered in the constructor).
+    SceneTree* get_scene_tree() { return &scene_tree_; }
+
+    // One frame of fixed-step physics, Godot order: advance the server by p_dt
+    // and run _physics_process(step) after each solver sub-step. Returns the
+    // number of fixed steps executed. Used by both thread models; static so it
+    // can be exercised without a window (tests).
+    static int pump_physics(SceneTree& p_tree, float p_dt);
 
     // Window
     void set_window_title(const String& p_title) { window_title_ = p_title; }

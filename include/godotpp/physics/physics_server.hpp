@@ -3,6 +3,7 @@
 
 #include "godotpp/core/math.hpp"
 
+#include <functional>
 #include <list>
 #include <vector>
 
@@ -55,6 +56,13 @@ public:
     // Advance the simulation by p_frame_dt seconds (clamped so a long frame can't
     // trigger an unbounded catch-up). A non-positive delta does nothing.
     void advance(float p_frame_dt);
+
+    // Like advance(), but invokes p_on_step(fixed_step) once per fixed sub-step
+    // actually executed, right after that sub-step's solver pass and body sync.
+    // Lets callers interleave per-step work (e.g. node _physics_process
+    // callbacks) between solver steps, Godot-style. Returns the number of
+    // sub-steps run.
+    int advance_stepped(float p_frame_dt, const std::function<void(float)>& p_on_step);
 
     // Gravity applied to dynamic bodies (Godot's standard gravity, m/s^2).
     void set_gravity(const Vector3& p_gravity);

@@ -113,3 +113,10 @@ add_test(NAME TestLight COMMAND test_light)
 add_executable(test_texture tests/test_texture.cpp)
 target_link_libraries(test_texture godotpp_static)
 add_test(NAME TestTexture COMMAND test_texture)
+
+# Engine frame semantics: fixed-step _physics_process, queue_free end-of-frame,
+# SceneTree singleton -> active engine tree. Links SDL2/OpenGL because the
+# static library pulls in the window layer (no window is actually created).
+add_executable(test_engine tests/test_engine.cpp)
+target_link_libraries(test_engine godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME TestEngine COMMAND test_engine)
