@@ -24,10 +24,11 @@ public:
 
     void begin_frame(int p_width, int p_height, const Color& p_clear_color) override;
     void set_view_projection_matrix(const Matrix& p_view_projection) override;
+    void set_view_position(const Vector3& p_position) override;
     void set_lights(const std::vector<LightInfo>& p_lights) override;
     void bind_texture(const Image* p_image) override;
     void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                   const Color& p_surface_color, bool p_textured) override;
+                   const Material* p_material, bool p_textured) override;
 
 protected:
     GLRenderer() = default;
@@ -63,6 +64,13 @@ private:
     GLint loc_view_proj{-1};
     GLint loc_color{-1};
 
+    // Material uniforms (set per draw via draw_mesh()).
+    GLint loc_metallic{-1};
+    GLint loc_roughness{-1};
+    GLint loc_specular{-1};
+    GLint loc_emissive{-1};
+    GLint loc_view_pos{-1};
+
     // Light uniforms (set per frame via set_lights()).
     GLint loc_light_dir{-1};
     GLint loc_light_pos{-1};
@@ -90,6 +98,7 @@ private:
     std::unordered_map<const Image*, TextureCache> texture_cache;
 
     Matrix view_projection;
+    Vector3 view_position;
     bool initialized{false};
 
     std::unordered_map<const Mesh*, GPUBuffer> mesh_cache;

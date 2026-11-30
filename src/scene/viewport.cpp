@@ -110,9 +110,11 @@ void Viewport::render_frame() {
         std::vector<MeshInstance*> instances;
         collect_mesh_instances(this, instances);
 
+        // Camera world position for the shader's view direction (specular highlights).
+        renderer->set_view_position(camera->get_global_position());
+
         for (auto& instance : instances) {
             Ref<Material> material = instance->get_surface_material();
-            Color color = material.is_null() ? Color(0.5f, 0.5f, 0.5f, 1.0f) : material->get_albedo();
 
             // Bind the instance's texture (if any) before drawing it.
             bool textured = false;
@@ -128,7 +130,7 @@ void Viewport::render_frame() {
 
             renderer->draw_mesh(instance->get_mesh().get_ptr(),
                                 instance->get_global_transform(),
-                                color,
+                                material.get_ptr(),
                                 textured);
         }
     }

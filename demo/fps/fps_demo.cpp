@@ -119,15 +119,29 @@ static Ref<Texture> make_radial_gradient(int p_size) {
     return tex;
 }
 
+// Build a material with the standard PBR factors (albedo + metallic / roughness /
+// specular / emissive). Defaults mirror the Material class (dielectric, rough,
+// moderate specular, unlit).
+static Ref<Material> make_material(const Color& p_albedo, float p_metallic = 0.0f,
+                                   float p_roughness = 1.0f, float p_specular = 0.5f,
+                                   const Color& p_emissive = Color(0.0f, 0.0f, 0.0f, 1.0f)) {
+    Ref<Material> material(new Material());
+    material->set_albedo(p_albedo);
+    material->set_metallic(p_metallic);
+    material->set_roughness(p_roughness);
+    material->set_specular(p_specular);
+    material->set_emissive(p_emissive);
+    return material;
+}
+
 static MeshInstance* make_mesh_instance(const String& p_name, const Ref<Mesh>& p_mesh,
-                                        const Color& p_color, const Ref<Texture>& p_texture = Ref<Texture>()) {
+                                        const Ref<Material>& p_material,
+                                        const Ref<Texture>& p_texture = Ref<Texture>()) {
     MeshInstance* instance = new MeshInstance();
     instance->set_name(p_name);
     instance->set_mesh(p_mesh);
 
-    Ref<Material> material(new Material());
-    material->set_albedo(p_color);
-    instance->set_surface_material(material);
+    instance->set_surface_material(p_material);
     if (!p_texture.is_null()) {
         instance->set_texture(p_texture);
     }
@@ -137,7 +151,7 @@ static MeshInstance* make_mesh_instance(const String& p_name, const Ref<Mesh>& p
 // A dynamic RigidBody wrapping a mesh, with a BoxShape collider sized to the
 // mesh's bounding box (the box is centered on the body node, as is the mesh).
 static RigidBody* make_rigid_object(Viewport* p_root, const String& p_name,
-                                    const Ref<Mesh>& p_mesh, const Color& p_color,
+                                    const Ref<Mesh>& p_mesh, const Ref<Material>& p_material,
                                     const Vector3& p_bbox_half, const Vector3& p_pos,
                                     const Ref<Texture>& p_texture = Ref<Texture>()) {
     RigidBody* body = new RigidBody();
@@ -151,7 +165,7 @@ static RigidBody* make_rigid_object(Viewport* p_root, const String& p_name,
     cs->set_shape(shape);
     body->add_child(cs);
 
-    MeshInstance* inst = make_mesh_instance("Visual", p_mesh, p_color, p_texture);
+    MeshInstance* inst = make_mesh_instance("Visual", p_mesh, p_material, p_texture);
     body->add_child(inst);
 
     p_root->add_child(body);
@@ -262,11 +276,15 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     add_wall_shape("WallZ-", Vector3(0.0f, 2.0f, -15.0f), Vector3(15.0f, 2.0f, 0.5f));
 
     // ---- Visual room ----
+    // Room surfaces are dielectric and rough; the textures carry the color, so
+    // the albedo is white and only the specular factor is tuned.
+    const Ref<Material> room_material = make_material(Color(1.0f, 1.0f, 1.0f, 1.0f), 0.0f, 1.0f, 0.3f);
+
     // Textured floor (checkerboard) at y=0.
     Ref<PlaneMesh> floor_mesh(new PlaneMesh());
     floor_mesh->set_size(Vector2(30.0f, 30.0f));
     floor_mesh->set_tessellation(Vector2(16.0f, 16.0f));
-    MeshInstance* floor = make_mesh_instance("Floor", floor_mesh, Color(1.0f, 1.0f, 1.0f, 1.0f),
+    MeshInstance* floor = make_mesh_instance("Floor", floor_mesh, room_material,
                                               make_checkerboard(256));
     p_root->add_child(floor);
 
@@ -275,7 +293,7 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     auto add_wall = [&](const String& p_name, const Vector3& p_pos, const Vector3& p_size) {
         Ref<BoxMesh> m(new BoxMesh());
         m->set_size(p_size);
-        MeshInstance* w = make_mesh_instance(p_name, m, Color(1.0f, 1.0f, 1.0f, 1.0f), wood);
+        MeshInstance* w = make_mesh_instance(p_name, m, room_material, wood);
         w->set_position(p_pos);
         p_root->add_child(w);
     };
@@ -286,7 +304,7 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     // Concrete ceiling.
     Ref<BoxMesh> ceil_mesh(new BoxMesh());
     ceil_mesh->set_size(Vector3(30.0f, 1.0f, 30.0f));
-    MeshInstance* ceil = make_mesh_instance("Ceiling", ceil_mesh, Color(1.0f, 1.0f, 1.0f, 1.0f),
+    MeshInstance* ceil = make_mesh_instance("Ceiling", ceil_mesh, room_material,
                                              make_noise(256));
     ceil->set_position(Vector3(0.0f, 3.5f, 0.0f));
     p_root->add_child(ceil);
@@ -313,50 +331,54 @@ static void build_scene(Viewport* p_root, Player* p_player) {
         Color(1.0f, 1.0f, 1.0f, 1.0f),
     };
 
-    // 0: box
+    // Each object uses a different combination of the PBR factors so the
+    // metallic / roughness / emissive differences are visible at a glance.
+    // 0: box — dielectric, rough (matte)
     {
         Ref<BoxMesh> m(new BoxMesh());
         m->set_size(Vector3(1.0f, 1.0f, 1.0f));
-        make_rigid_object(p_root, "Obj0", m, obj_colors[0],
+        make_rigid_object(p_root, "Obj0", m, make_material(obj_colors[0], 0.0f, 1.0f, 0.5f),
                           Vector3(0.5f, 0.5f, 0.5f), obj_positions[0]);
     }
-    // 1: tall box
+    // 1: tall box — shiny metal (metallic, low roughness)
     {
         Ref<BoxMesh> m(new BoxMesh());
         m->set_size(Vector3(1.4f, 2.0f, 1.4f));
-        make_rigid_object(p_root, "Obj1", m, obj_colors[1],
+        make_rigid_object(p_root, "Obj1", m, make_material(obj_colors[1], 1.0f, 0.3f, 0.8f),
                           Vector3(0.7f, 1.0f, 0.7f), obj_positions[1]);
     }
-    // 2: sphere
+    // 2: sphere — semi-metallic
     {
         Ref<SphereMesh> m(new SphereMesh());
         m->set_radius(1.0f);
-        make_rigid_object(p_root, "Obj2", m, obj_colors[2],
+        make_rigid_object(p_root, "Obj2", m, make_material(obj_colors[2], 0.5f, 0.5f, 0.6f),
                           Vector3(1.0f, 1.0f, 1.0f), obj_positions[2]);
     }
-    // 3: small sphere
+    // 3: small sphere — dielectric, rough (matte)
     {
         Ref<SphereMesh> m(new SphereMesh());
         m->set_radius(0.5f);
-        make_rigid_object(p_root, "Obj3", m, obj_colors[3],
+        make_rigid_object(p_root, "Obj3", m, make_material(obj_colors[3], 0.0f, 1.0f, 0.5f),
                           Vector3(0.5f, 0.5f, 0.5f), obj_positions[3]);
     }
-    // 4: capsule
+    // 4: capsule — metal
     {
         Ref<CapsuleMesh> m(new CapsuleMesh());
         m->set_radius(0.4f);
         m->set_mid_height(1.0f);
         float tot = m->get_mid_height() + 2.0f * m->get_radius();
-        make_rigid_object(p_root, "Obj4", m, obj_colors[4],
+        make_rigid_object(p_root, "Obj4", m, make_material(obj_colors[4], 1.0f, 0.5f, 0.7f),
                           Vector3(0.4f, tot * 0.5f, 0.4f), obj_positions[4]);
     }
-    // 5: hero sphere (textured)
+    // 5: hero sphere (textured, emissive glow)
     {
         Ref<SphereMesh> m(new SphereMesh());
         m->set_radius(1.3f);
         m->set_phi_segments(32);
         m->set_theta_segments(16);
-        make_rigid_object(p_root, "Hero", m, Color(1.0f, 1.0f, 1.0f, 1.0f),
+        make_rigid_object(p_root, "Hero", m,
+                          make_material(Color(1.0f, 1.0f, 1.0f, 1.0f), 0.3f, 0.6f, 0.5f,
+                                        Color(0.9f, 0.2f, 0.1f, 1.0f)),
                           Vector3(1.3f, 1.3f, 1.3f), obj_positions[5],
                           make_radial_gradient(256));
     }

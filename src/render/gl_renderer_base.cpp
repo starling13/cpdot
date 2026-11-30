@@ -68,6 +68,13 @@ Error GLRenderer::initialize() {
     loc_view_proj = glGetUniformLocation(program, "u_view_proj");
     loc_color = glGetUniformLocation(program, "u_color");
 
+    // Material uniforms
+    loc_metallic = glGetUniformLocation(program, "u_metallic");
+    loc_roughness = glGetUniformLocation(program, "u_roughness");
+    loc_specular = glGetUniformLocation(program, "u_specular");
+    loc_emissive = glGetUniformLocation(program, "u_emissive");
+    loc_view_pos = glGetUniformLocation(program, "u_view_pos");
+
     // Light uniforms
     loc_light_dir = glGetUniformLocation(program, "u_light_dir");
     loc_light_pos = glGetUniformLocation(program, "u_light_pos");
@@ -123,6 +130,10 @@ void GLRenderer::begin_frame(int p_width, int p_height, const Color& p_clear_col
 
 void GLRenderer::set_view_projection_matrix(const Matrix& p_view_projection) {
     view_projection = p_view_projection;
+}
+
+void GLRenderer::set_view_position(const Vector3& p_position) {
+    view_position = p_position;
 }
 
 void GLRenderer::set_lights(const std::vector<LightInfo>& p_lights) {
@@ -209,7 +220,7 @@ void GLRenderer::apply_light_uniforms() {
 }
 
 void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                           const Color& p_surface_color, bool p_textured) {
+                           const Material* p_material, bool p_textured) {
     if (!initialized || !p_mesh) return;
 
     // Set the light uniforms once per frame (they only change between draws).
@@ -231,12 +242,23 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     Matrix::from_transform(p_world_transform).fill_gl_column_major(model_data);
     float vp_data[16];
     view_projection.fill_gl_column_major(vp_data);
-    float color_data[4] = { p_surface_color.r, p_surface_color.g, p_surface_color.b, p_surface_color.a };
+
+    // Material parameters (fall back to the Material defaults when null).
+    const Color albedo = p_material ? p_material->get_albedo() : Color(0.5f, 0.5f, 0.5f, 1.0f);
+    const float metallic = p_material ? p_material->get_metallic() : 0.0f;
+    const float roughness = p_material ? p_material->get_roughness() : 1.0f;
+    const float specular = p_material ? p_material->get_specular() : 0.5f;
+    const Color emissive = p_material ? p_material->get_emissive() : Color(0.0f, 0.0f, 0.0f, 1.0f);
 
     glUseProgram(program);
     glUniformMatrix4fv(loc_model, 1, GL_FALSE, model_data);
     glUniformMatrix4fv(loc_view_proj, 1, GL_FALSE, vp_data);
-    glUniform4f(loc_color, color_data[0], color_data[1], color_data[2], color_data[3]);
+    glUniform4f(loc_color, albedo.r, albedo.g, albedo.b, albedo.a);
+    glUniform1f(loc_metallic, metallic);
+    glUniform1f(loc_roughness, roughness);
+    glUniform1f(loc_specular, specular);
+    glUniform3f(loc_emissive, emissive.r, emissive.g, emissive.b);
+    glUniform3f(loc_view_pos, view_position.x, view_position.y, view_position.z);
     glUniform1f(loc_has_texture, p_textured ? 1.0f : 0.0f);
 
     glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
