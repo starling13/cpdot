@@ -24,7 +24,6 @@ static const char* GLSL120_VERTEX =
 static const char* GLSL120_FRAGMENT =
     "#version 120\n"
     "uniform vec4 u_color;\n"
-    "uniform int u_has_texture;\n"
     "uniform sampler2D u_texture;\n"
     "uniform float u_metallic;\n"
     "uniform float u_roughness;\n"
@@ -44,9 +43,7 @@ static const char* GLSL120_FRAGMENT =
     "void main() {\n"
     "    vec3 n = normalize(v_world_normal);\n"
     "    vec3 albedo = u_color.rgb;\n"
-    "    if (u_has_texture > 0) {\n"
-    "        albedo *= texture2D(u_texture, v_tex_uv).rgb;\n"
-    "    }\n"
+    "    albedo *= texture2D(u_texture, v_tex_uv).rgb;\n"
     "    vec3 v = normalize(u_view_pos - v_world_position);\n"
     "    vec3 diffuse = vec3(0.0);\n"
     "    vec3 specular = vec3(0.0);\n"

@@ -116,22 +116,20 @@ void Viewport::render_frame() {
         for (auto& instance : instances) {
             Ref<Material> material = instance->get_surface_material();
 
-            // Bind the instance's texture (if any) before drawing it.
-            bool textured = false;
+            // Bind the instance's texture (if any) before drawing it; untextured
+            // instances bind the default white texture.
             Ref<Texture> tex = instance->get_texture();
             const ImageTexture* img_tex = tex.get_ptr() ?
                 dynamic_cast<const ImageTexture*>(tex.get_ptr()) : nullptr;
             if (img_tex && !img_tex->get_image().is_null()) {
                 renderer->bind_texture(img_tex->get_image().get_ptr());
-                textured = true;
             } else {
                 renderer->bind_texture(nullptr);
             }
 
             renderer->draw_mesh(instance->get_mesh().get_ptr(),
                                 instance->get_global_transform(),
-                                material.get_ptr(),
-                                textured);
+                                material.get_ptr());
         }
     }
 }

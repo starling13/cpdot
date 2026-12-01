@@ -267,13 +267,13 @@ static void build_scene(Viewport* p_root, Player* p_player) {
         room->add_child(cs);
     };
 
-    // Floor (top at y=0), ceiling (bottom at y=3.5), four walls (y 0..4).
+    // Floor (top at y=0), ceiling (bottom at y=6), four walls (y 0..6).
     add_wall_shape("Floor", Vector3(0.0f, -0.5f, 0.0f), Vector3(15.0f, 0.5f, 15.0f));
-    add_wall_shape("Ceiling", Vector3(0.0f, 4.0f, 0.0f), Vector3(15.0f, 0.5f, 15.0f));
-    add_wall_shape("WallX+", Vector3(15.0f, 2.0f, 0.0f), Vector3(0.5f, 2.0f, 15.0f));
-    add_wall_shape("WallX-", Vector3(-15.0f, 2.0f, 0.0f), Vector3(0.5f, 2.0f, 15.0f));
-    add_wall_shape("WallZ+", Vector3(0.0f, 2.0f, 15.0f), Vector3(15.0f, 2.0f, 0.5f));
-    add_wall_shape("WallZ-", Vector3(0.0f, 2.0f, -15.0f), Vector3(15.0f, 2.0f, 0.5f));
+    add_wall_shape("Ceiling", Vector3(0.0f, 6.5f, 0.0f), Vector3(15.0f, 0.5f, 15.0f));
+    add_wall_shape("WallX+", Vector3(15.0f, 3.0f, 0.0f), Vector3(0.5f, 6.0f, 15.0f));
+    add_wall_shape("WallX-", Vector3(-15.0f, 3.0f, 0.0f), Vector3(0.5f, 6.0f, 15.0f));
+    add_wall_shape("WallZ+", Vector3(0.0f, 3.0f, 15.0f), Vector3(15.0f, 6.0f, 0.5f));
+    add_wall_shape("WallZ-", Vector3(0.0f, 3.0f, -15.0f), Vector3(15.0f, 6.0f, 0.5f));
 
     // ---- Visual room ----
     // Room surfaces are dielectric and rough; the textures carry the color, so
@@ -297,16 +297,16 @@ static void build_scene(Viewport* p_root, Player* p_player) {
         w->set_position(p_pos);
         p_root->add_child(w);
     };
-    add_wall("WallX+", Vector3(15.0f, 2.0f, 0.0f), Vector3(1.0f, 4.0f, 30.0f));
-    add_wall("WallX-", Vector3(-15.0f, 2.0f, 0.0f), Vector3(1.0f, 4.0f, 30.0f));
-    add_wall("WallZ+", Vector3(0.0f, 2.0f, 15.0f), Vector3(30.0f, 4.0f, 1.0f));
-    add_wall("WallZ-", Vector3(0.0f, 2.0f, -15.0f), Vector3(30.0f, 4.0f, 1.0f));
+    add_wall("WallX+", Vector3(15.0f, 3.0f, 0.0f), Vector3(1.0f, 6.0f, 30.0f));
+    add_wall("WallX-", Vector3(-15.0f, 3.0f, 0.0f), Vector3(1.0f, 6.0f, 30.0f));
+    add_wall("WallZ+", Vector3(0.0f, 3.0f, 15.0f), Vector3(30.0f, 6.0f, 1.0f));
+    add_wall("WallZ-", Vector3(0.0f, 3.0f, -15.0f), Vector3(30.0f, 6.0f, 1.0f));
     // Concrete ceiling.
     Ref<BoxMesh> ceil_mesh(new BoxMesh());
     ceil_mesh->set_size(Vector3(30.0f, 1.0f, 30.0f));
     MeshInstance* ceil = make_mesh_instance("Ceiling", ceil_mesh, room_material,
                                              make_noise(256));
-    ceil->set_position(Vector3(0.0f, 3.5f, 0.0f));
+    ceil->set_position(Vector3(0.0f, 6.5f, 0.0f));
     p_root->add_child(ceil);
 
     // ---- Primitive objects (RigidBody with bounding-box colliders) ----
@@ -384,6 +384,8 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     }
 
     // ---- Lights ----
+    // A directional sun plus a central omni fill and two spotlights, so the
+    // room is well lit and the wall/floor textures are clearly visible.
     DirectionalLight* sun = new DirectionalLight();
     sun->set_name("Sun");
     sun->set_light_color(Color(1.0f, 0.95f, 0.85f, 1.0f));
@@ -392,13 +394,36 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     sun->set_position(Vector3(0.0f, 20.0f, 0.0f));
     p_root->add_child(sun);
 
+    // Central omni fill light, large enough to reach every corner of the room.
     OmniLight* omni = new OmniLight();
     omni->set_name("Omni");
     omni->set_light_color(Color(0.8f, 0.8f, 0.9f, 1.0f));
     omni->set_light_energy(0.8f);
-    omni->set_omni_range(12.0f);
-    omni->set_position(Vector3(0.0f, 3.5f, 0.0f));
+    omni->set_omni_range(25.0f);
+    omni->set_position(Vector3(0.0f, 5.5f, 0.0f));
     p_root->add_child(omni);
+
+    // Two spotlights aimed at opposite corners of the floor to create distinct
+    // pools of light (look_at points the cone's -Z axis at the target).
+    Spotlight* spot_a = new Spotlight();
+    spot_a->set_name("SpotA");
+    spot_a->set_light_color(Color(1.0f, 0.9f, 0.7f, 1.0f));
+    spot_a->set_light_energy(1.2f);
+    spot_a->set_spot_angle(50.0f);
+    spot_a->set_spot_range(15.0f);
+    spot_a->set_position(Vector3(-8.0f, 5.5f, -8.0f));
+    p_root->add_child(spot_a);
+    spot_a->look_at(Vector3(-6.0f, 0.0f, -6.0f));
+
+    Spotlight* spot_b = new Spotlight();
+    spot_b->set_name("SpotB");
+    spot_b->set_light_color(Color(0.7f, 0.85f, 1.0f, 1.0f));
+    spot_b->set_light_energy(1.2f);
+    spot_b->set_spot_angle(50.0f);
+    spot_b->set_spot_range(15.0f);
+    spot_b->set_position(Vector3(8.0f, 5.5f, 8.0f));
+    p_root->add_child(spot_b);
+    spot_b->look_at(Vector3(6.0f, 0.0f, 6.0f));
 
     // ---- Player (KinematicBody capsule) + attached camera ----
     p_player->set_name("Player");

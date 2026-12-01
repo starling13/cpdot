@@ -28,7 +28,7 @@ public:
     void set_lights(const std::vector<LightInfo>& p_lights) override;
     void bind_texture(const Image* p_image) override;
     void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                   const Material* p_material, bool p_textured) override;
+                   const Material* p_material) override;
 
 protected:
     GLRenderer() = default;
@@ -79,7 +79,6 @@ private:
     GLint loc_light_cos_angle{-1};
     GLint loc_light_type{-1};
     GLint loc_light_count{-1};
-    GLint loc_has_texture{-1};
     bool lights_applied{false};
     std::vector<LightInfo> lights;
 
@@ -90,6 +89,10 @@ private:
     // Texture state (set per draw via bind_texture()).
     GLuint current_texture{0};
     bool current_texture_bound{false};
+
+    // A 1x1 white texture bound for untextured surfaces. The GL default texture
+    // (unit 0) samples to black, so it can't be used as a no-op albedo multiplier.
+    GLuint white_texture{0};
 
     struct TextureCache {
         int image_version{0};

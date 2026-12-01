@@ -94,6 +94,16 @@ Error GLRenderer::initialize() {
         glEnableVertexAttribArray(2);
     }
 
+    // Create the 1x1 white texture used for untextured surfaces.
+    glGenTextures(1, &white_texture);
+    glBindTexture(GL_TEXTURE_2D, white_texture);
+    const unsigned char white[4] = { 255, 255, 255, 255 };
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
     initialized = true;
     return OK;
 }
@@ -110,6 +120,11 @@ void GLRenderer::shutdown() {
         if (entry.second.tex) glDeleteTextures(1, &entry.second.tex);
     }
     texture_cache.clear();
+
+    if (white_texture) {
+        glDeleteTextures(1, &white_texture);
+        white_texture = 0;
+    }
 
     if (program) {
         glDeleteProgram(program);
@@ -144,8 +159,12 @@ void GLRenderer::set_lights(const std::vector<LightInfo>& p_lights) {
 void GLRenderer::bind_texture(const Image* p_image) {
     // Upload to a GL texture on demand (cached by image pointer + version).
     if (!p_image || p_image->is_empty()) {
-        current_texture = 0;
-        current_texture_bound = false;
+        // Bind the 1x1 white texture so untextured surfaces sample (1,1,1) and
+        // the albedo multiply is a no-op. The GL default texture (unit 0) samples
+        // to black, so it cannot be used here.
+        glBindTexture(GL_TEXTURE_2D, white_texture);
+        current_texture = white_texture;
+        current_texture_bound = true;
         return;
     }
 
@@ -220,8 +239,13 @@ void GLRenderer::apply_light_uniforms() {
 }
 
 void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                           const Material* p_material, bool p_textured) {
+                           const Material* p_material) {
     if (!initialized || !p_mesh) return;
+
+    // The program must be bound before any glUniform call: on the first frame
+    // of a session no program is bound yet, and setting uniforms on an unbound
+    // (or stale) program is a no-op, so the lights would never reach the shader.
+    glUseProgram(program);
 
     // Set the light uniforms once per frame (they only change between draws).
     // Doing it here (lazily) avoids a per-frame cost when no lights are set.
@@ -250,7 +274,6 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     const float specular = p_material ? p_material->get_specular() : 0.5f;
     const Color emissive = p_material ? p_material->get_emissive() : Color(0.0f, 0.0f, 0.0f, 1.0f);
 
-    glUseProgram(program);
     glUniformMatrix4fv(loc_model, 1, GL_FALSE, model_data);
     glUniformMatrix4fv(loc_view_proj, 1, GL_FALSE, vp_data);
     glUniform4f(loc_color, albedo.r, albedo.g, albedo.b, albedo.a);
@@ -259,8 +282,6 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     glUniform1f(loc_specular, specular);
     glUniform3f(loc_emissive, emissive.r, emissive.g, emissive.b);
     glUniform3f(loc_view_pos, view_position.x, view_position.y, view_position.z);
-    glUniform1f(loc_has_texture, p_textured ? 1.0f : 0.0f);
-
     glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
 }
 

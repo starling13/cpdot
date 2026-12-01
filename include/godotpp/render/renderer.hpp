@@ -55,14 +55,15 @@ public:
 
     // Bind a texture (from an Image) for the following draw_mesh calls. Uploads
     // the image to a GL texture on demand (cached by image pointer + version) and
-    // binds it to the unit the shader samples. Pass a null image to unbind.
+    // binds it to the unit the shader samples. Pass a null image to bind the
+    // default (white) texture, which makes the albedo multiply a no-op.
     virtual void bind_texture(const Image* p_image) = 0;
 
-    // Draw one mesh in world space with the given material. If p_textured is
-    // true, the texture bound by the most recent bind_texture() is sampled and
-    // multiplied into the albedo. A null material uses default shading values.
+    // Draw one mesh in world space with the given material. The texture bound by
+    // the most recent bind_texture() is always sampled and multiplied into the
+    // albedo. A null material uses default shading values.
     virtual void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                           const Material* p_material, bool p_textured = false) = 0;
+                           const Material* p_material) = 0;
 };
 
 } // namespace godot
