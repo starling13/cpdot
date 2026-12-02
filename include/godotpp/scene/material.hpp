@@ -39,6 +39,45 @@ public:
     void set_emissive(const Color& p_emissive) { emissive = p_emissive; }
     Color get_emissive() const { return emissive; }
 
+    // Material flags (Godot's 'flags' property). The Flags enum values are bit
+    // positions, so set_flag()/get_flag() operate on 1 << flag. Only the flags
+    // the renderer understands are wired to the shader; the rest are stored but
+    // currently have no effect.
+    enum Flags {
+        FLAG_UNSHADED = 0,
+        FLAG_USE_VERTEX_LIGHTING = 1,
+        FLAG_DISABLE_DEPTH_TEST = 2,
+        FLAG_ALBEDO_FROM_VERTEX_COLOR = 3,
+        FLAG_SRGB_VERTEX_COLOR = 4,
+        FLAG_USE_POINT_SIZE = 5,
+        FLAG_FIXED_SIZE = 6,
+        FLAG_BILLBOARD_KEEP_SCALE = 7,
+        FLAG_UV1_USE_TRIPLANAR = 8,
+        FLAG_UV2_USE_TRIPLANAR = 9,
+        FLAG_AO_ON_UV2 = 11,
+        FLAG_EMISSION_ON_UV2 = 12,
+        FLAG_USE_ALPHA_SCISSOR = 13,
+        FLAG_TRIPLANAR_USE_WORLD = 10,
+        FLAG_ALBEDO_TEXTURE_FORCE_SRGB = 14,
+        FLAG_DONT_RECEIVE_SHADOWS = 15,
+        FLAG_ENSURE_CORRECT_NORMALS = 16,
+        FLAG_DISABLE_AMBIENT_LIGHT = 17,
+        FLAG_USE_SHADOW_TO_OPACITY = 18,
+        FLAG_ALBEDO_TEXTURE_SDF = 19,
+        FLAG_MAX = 20
+    };
+
+    // Raw flags bitmask (Godot's 'flags').
+    void set_flags(int p_flags) { flags = p_flags; }
+    int get_flags() const { return flags; }
+
+    // Set/clear a single flag (Godot's set_flag()/get_flag()).
+    void set_flag(Flags p_flag, bool p_enable) {
+        if (p_enable) flags |= (1 << p_flag);
+        else flags &= ~(1 << p_flag);
+    }
+    bool get_flag(Flags p_flag) const { return (flags & (1 << p_flag)) != 0; }
+
 protected:
     ~Material() override = default;
 
@@ -48,6 +87,7 @@ private:
     float roughness{1.0f};
     float specular{0.5f};
     Color emissive{0.0f, 0.0f, 0.0f, 1.0f}; // unlit (black)
+    int flags{0};
 };
 
 } // namespace godot

@@ -70,6 +70,7 @@ private:
     GLint loc_specular{-1};
     GLint loc_emissive{-1};
     GLint loc_view_pos{-1};
+    GLint loc_vertex_lighting{-1};
 
     // Light uniforms (set per frame via set_lights()).
     GLint loc_light_dir{-1};

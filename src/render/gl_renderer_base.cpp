@@ -74,6 +74,7 @@ Error GLRenderer::initialize() {
     loc_specular = glGetUniformLocation(program, "u_specular");
     loc_emissive = glGetUniformLocation(program, "u_emissive");
     loc_view_pos = glGetUniformLocation(program, "u_view_pos");
+    loc_vertex_lighting = glGetUniformLocation(program, "u_vertex_lighting");
 
     // Light uniforms
     loc_light_dir = glGetUniformLocation(program, "u_light_dir");
@@ -273,6 +274,7 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     const float roughness = p_material ? p_material->get_roughness() : 1.0f;
     const float specular = p_material ? p_material->get_specular() : 0.5f;
     const Color emissive = p_material ? p_material->get_emissive() : Color(0.0f, 0.0f, 0.0f, 1.0f);
+    const bool vertex_lighting = p_material ? p_material->get_flag(Material::FLAG_USE_VERTEX_LIGHTING) : false;
 
     glUniformMatrix4fv(loc_model, 1, GL_FALSE, model_data);
     glUniformMatrix4fv(loc_view_proj, 1, GL_FALSE, vp_data);
@@ -282,6 +284,7 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     glUniform1f(loc_specular, specular);
     glUniform3f(loc_emissive, emissive.r, emissive.g, emissive.b);
     glUniform3f(loc_view_pos, view_position.x, view_position.y, view_position.z);
+    glUniform1f(loc_vertex_lighting, vertex_lighting ? 1.0f : 0.0f);
     glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
 }
 
