@@ -1,0 +1,262 @@
+GodotPP — Stage 04 status (2026-12-02)
+=======================================
+
+SUMMARY
+-------
+Everything from Stage 03 is unchanged and still green: the Godot-faithful class
+hierarchy, the replaceable SDL2+OpenGL renderer (GL3/GL2 backends), the window
+layer, the parametric meshes, LOD, the Bullet-backed physics layer, lighting
+and texturing. Stage 04 adds an application-level engine, a first-person
+navigation demo, a PBR material model, per-vertex lighting, and corrects the
+math core to Godot 3.6 conventions:
+
+  1. Engine abstraction — an Engine that owns the window, renderer, scene tree
+     and physics server and drives the application loop, with a selectable
+     thread model (SINGLE / TWO_THREADS).
+  2. First-person navigation demo — a KinematicBody player with a capsule
+     collider, attached camera, mouse look and WASD movement inside a walled,
+     textured room full of dynamic RigidBody objects.
+  3. PBR material factors — Material becomes a simplified StandardMaterial3D
+     (albedo + metallic / roughness / specular / emissive), wired through the
+     GL3/GL2 shaders (Blinn-Phong specular + emissive).
+  4. Per-vertex lighting — a Material::Flags enum (Godot's 'flags' property)
+     plus a FLAG_USE_VERTEX_LIGHTING path where the vertex shader computes the
+     full lighting and the fragment shader only multiplies in the texture.
+  5. Math core — corrected to Godot 3.6 conventions (right-handed, YXZ Euler
+     order, column-based Basis constructor, global-space look_at).
+  6. Bug fixes — kinematic contact probes, spotlight cone shading, texture
+     rendering, and Engine/SceneTree frame semantics.
+
+Reference note: class names/property defaults are taken from the local Godot 3.6
+docs at ~/tmp/godot-3.6-docs (machine is offline). See QWEN.md.
+
+ENGINE — include/godotpp/engine.hpp, src/engine.cpp
+----------------------------------------------------
+- Engine owns the window, renderer, scene tree, and physics server, and runs
+  the application loop. Application code only builds a scene (a Node tree) and
+  hands it to the Engine via set_root(); the Engine drives input, physics and
+  rendering.
+- Thread model (Godot-like, selectable via set_thread_model()):
+    SINGLE      - one thread; input -> physics (fixed steps) -> process ->
+                  render, all in one frame loop.
+    TWO_THREADS - a render thread (input + draw, at render_fps) and a separate
+                  physics thread (fixed step). Scene state is mutex-protected.
+- Config: set_window_title()/set_window_size(), set_physics_step() (fixed
+  sub-step, default 1/60 s), set_render_fps() (default 60).
+- pump_physics(tree, dt) is static and advances the server by p_dt while
+  running _physics_process(step) after each solver sub-step; it returns the
+  number of fixed steps executed. Used by both thread models and by tests
+  (no window needed).
+- Frame order in the render loop: input (poll + dispatch to scene) -> physics
+  (fixed steps, only in SINGLE mode; the physics thread owns it in TWO_THREADS)
+  -> process (variable delta) -> render -> deferred frees.
+- SceneTree::get_singleton() returns the active Engine's tree while one is
+  alive (registered in the Engine constructor, cleared in the destructor);
+  without one it falls back to a lazily created standalone instance (tests,
+  standalone use) that is intentionally never deleted.
+- Node::queue_free() is flushed at the end of each frame: the Engine calls
+  SceneTree::_process_queued_frees() after every rendered frame.
+
+PHYSICS SERVER — src/physics/physics_server.{hpp,cpp}
+------------------------------------------------------
+- advance_stepped(frame_dt, on_step): like advance(), but invokes on_step
+  (fixed_step) once per fixed sub-step actually executed, right after that
+  sub-step's solver pass and body sync. Lets callers interleave per-step work
+  (e.g. node _physics_process callbacks) between solver steps, Godot-style.
+  Returns the number of sub-steps run.
+- The rest of the server (world, body lifecycle, raycast, move_kinematic) is
+  unchanged from Stage 03.
+
+MATERIAL — include/godotpp/scene/material.hpp
+---------------------------------------------
+- Material is now a simplified StandardMaterial3D (Godot:
+  scene/resources/material.h). Properties:
+    albedo        (Color, default gray 0.5)
+    metallic      (float 0..1, default 0.0)  0 = dielectric, 1 = metal
+    roughness     (float 0..1, default 1.0)  0 = mirror-smooth, 1 = rough
+    specular      (float 0..1, default 0.5)  highlight strength
+    emissive      (Color, default black)     self-illumination added on top
+- Shader wiring (GL3 + GL2):
+    - Metals dim the diffuse term (mix 1.0 -> 0.15 with metallic) and tint the
+      specular highlight with the albedo; dielectrics keep full diffuse and a
+      whitish highlight.
+    - Blinn-Phong highlight: shininess = mix(16, 128, 1 - roughness) so roughness
+      controls highlight sharpness.
+    - Emissive color is added on top of the shaded result.
+- draw_mesh() now takes a Material* instead of a surface color; the viewport
+  sets the camera world position so the shader can compute the view direction
+  for specular highlights.
+- Material::Flags enum (Godot's 'flags' property) with set_flag()/get_flag()
+  (bit positions, so set_flag() operates on 1 << flag) and set_flags()/
+  get_flags() (raw bitmask). The enum mirrors Godot's flag set (FLAG_UNSHADED,
+  FLAG_USE_VERTEX_LIGHTING, FLAG_DISABLE_DEPTH_TEST, FLAG_ALBEDO_FROM_VERTEX_
+  COLOR, FLAG_SRGB_VERTEX_COLOR, FLAG_USE_POINT_SIZE, FLAG_FIXED_SIZE,
+  FLAG_BILLBOARD_KEEP_SCALE, FLAG_UV1_USE_TRIPLANAR, FLAG_UV2_USE_TRIPLANAR,
+  FLAG_AO_ON_UV2, FLAG_EMISSION_ON_UV2, FLAG_USE_ALPHA_SCISSOR,
+  FLAG_TRIPLANAR_USE_WORLD, FLAG_ALBEDO_TEXTURE_FORCE_SRGB,
+  FLAG_DONT_RECEIVE_SHADOWS, FLAG_ENSURE_CORRECT_NORMALS,
+  FLAG_DISABLE_AMBIENT_LIGHT, FLAG_USE_SHADOW_TO_OPACITY,
+  FLAG_ALBEDO_TEXTURE_SDF, FLAG_MAX). Only flags the renderer understands are
+  wired to the shader; the rest are stored but currently have no effect.
+
+PER-VERTEX LIGHTING — src/render/gl3_renderer.cpp, gl2_renderer.cpp
+-------------------------------------------------------------------
+- When Material::FLAG_USE_VERTEX_LIGHTING is set, the vertex shader computes
+  the full lighting (per-light diffuse + Blinn-Phong specular + ambient, with
+  the same metallic/roughness/specular/emissive terms as the fragment path)
+  and passes it to the fragment shader as v_lit_color. The fragment shader
+  then only multiplies in the texture and adds the emissive term.
+- The u_vertex_lighting uniform is set per draw from the material flag in
+  GLRendererBase; both the GL3 and GL2 backends carry the parallel path.
+
+MATH CORE — include/godotpp/core/math.hpp, src/core/math.cpp
+------------------------------------------------------------
+Corrected to Godot 3.6 conventions (right-handed):
+- Basis::rotated(axis, angle): right-handed Rodrigues rotation.
+- Basis::from_euler(e): YXZ order (R = Ry * Rx * Rz) per Godot docs.
+- Basis(x_axis, y_axis, z_axis): the vectors are matrix COLUMNS (the local
+  axes), not rows.
+- Basis::get_euler(): inverse decomposition with gimbal-lock handling.
+- Spatial::look_at(): global-space operation, -Z points at the target.
+- Basis::from_quaternion(): fixed to set rows directly.
+- Deleted dead static look_at() variants in Quaternion/Basis/Transform3D.
+- Demo adjustments for the right-handed convention: engine_minimal camera pitch
+  sign flipped (-0.6 to look down); fps_demo yaw sign flipped for correct
+  mouse-look direction.
+- tests/test_math.cpp: 7 test suites covering Euler acceptance vectors,
+  single-axis rotations, YXZ composition, column constructor, round-trip
+  (including gimbal lock), Rodrigues rotation, and quaternion round-trip.
+
+FPS DEMO — demo/fps/fps_demo.cpp (target: fps_demo)
+---------------------------------------------------
+- Player: a KinematicBody with a CapsuleShape (radius 0.3, height 0.8, total
+  1.4) driven by mouse look and WASD/arrows (Shift to sprint). A Camera child
+  gives the first-person view with mouse pitch. move_and_slide() resolves
+  collisions against the room and objects (sweep + slide); the player is kept
+  at a fixed height above the floor (kinematic body, no gravity).
+- Room: one StaticBody with a CollisionShape child per surface (floor,
+  ceiling, four walls); visual room with a textured checkerboard floor, wooden
+  walls, and a concrete ceiling.
+- Six dynamic RigidBody objects with BoxShape colliders sized to each mesh's
+  bounding box, dropped from y=2.5 so they land and settle on the floor. Each
+  uses a different combination of the PBR factors so metallic / roughness /
+  emissive differences are visible at a glance (matte dielectric, shiny metal,
+  semi-metallic, emissive-glowing hero sphere).
+- Lights: a directional sun, a central omni fill, and two spotlights aimed at
+  opposite corners of the floor.
+- Textures are synthesized programmatically (checkerboard, wood, noise, radial
+  gradient) — the engine's Image has no file decoder. The demo/fps/textures/
+  folder holds any downloaded reference images (see its README.md).
+- Controls: WASD/arrows to move, mouse to look, Shift to sprint, ESC or window
+  close to quit.
+
+ENGINE MINIMAL DEMO — demo/engine_minimal.cpp (target: engine_minimal)
+----------------------------------------------------------------------
+- Minimal example of the Engine API: the application only builds a scene (a
+  Node tree — a floor, four colored boxes, a directional light, a camera, and
+  an InputLogger node) and hands it to the Engine, then calls run().
+- Demonstrates that input is routed into the scene by the Engine
+  (SceneTree::dispatch_input -> Node::_input / _unhandled_input), so a node can
+  react to keys without the app touching the loop.
+- Thread model is selectable: Engine::SINGLE (render+physics in one thread) or
+  Engine::TWO_THREADS (separate physics thread).
+
+BUG FIXES
+---------
+- Kinematic contact probes (5545c24): BlockingProbe and ContactCollector each
+  skipped every contact via 'w0==self || w1==self'. In a contactTest the
+  querying body is always one of the two bodies in the manifold, so that
+  condition was true on every invocation and both probes saw zero contacts.
+  Removed the self-check; is_on_floor / is_on_wall / is_on_ceiling and
+  move_and_slide now report surfaces. New tests: test_move_and_slide_collision
+  (blocked / slide / wall-contact), test_collision_shape_move_updates_collider,
+  test_collision_shape_reentry_no_leak, test_constant_linear_velocity.
+- Spotlight cone shading (1f4d212): the fragment shaders tested
+  dot(to_light, cone_axis) where to_light points surface->light while the cone
+  axis points away from the light, so every inside-cone surface gave ~-1
+  (clamped 0): spotlights contributed zero light. Now test against the
+  light->point direction and apply a linear edge falloff between cos_half and
+  on-axis. Covers FRAG_150/FRAG_130 (GL3) and the GL2 backend. Adds a CPU-side
+  probe of the exact shader math using the demo's spot setup (test_light).
+- Texture rendering (d037b9a): the shader's u_has_texture uniform was only used
+  in a conditional, so Mesa's GLSL compiler optimized it away (glGetUniformLocation
+  returned -1) and the texture was never sampled. Remove the flag and always
+  sample the texture; untextured surfaces bind a 1x1 white texture so the
+  multiply is a no-op. Also: light uniforms were applied before glUseProgram
+  (first frame rendered ambient-only) — bind the program before applying light
+  uniforms; untextured surfaces bound GL texture 0 (the default texture, which
+  samples to black) — bind the 1x1 white texture instead.
+- Engine/SceneTree frame semantics (1b69fc9): per-frame order is now input ->
+  physics (fixed steps) -> process -> render in the Engine and both hand-rolled
+  demos. _physics_process runs once per fixed step with dt = fixed step while
+  _process gets the variable frame delta. queue_free is processed at end of
+  frame. SceneTree::get_singleton() returns the active Engine's tree. Adds
+  test_engine covering all three behaviors (fixed-step _physics_process,
+  queue_free end-of-frame, singleton -> active engine tree).
+
+BUILD & TESTS
+-------------
+    cmake -S . -B build && cmake --build build -j
+    cd build && ctest --output-on-failure   # 10 suites: Node/Spatial/Math/
+                                              # Mesh/Camera/Renderer/Physics/
+                                              # Light/Texture/Engine
+    DISPLAY=:0 ./build/godotpp_demo         # orbit-camera scene (Stage 03)
+    DISPLAY=:0 ./build/fps_demo             # first-person navigation
+    DISPLAY=:0 ./build/engine_minimal       # minimal Engine API example
+
+CMake links Bullet manually (libbullet-dev ships no CMake config file):
+-lBulletDynamics -lBulletCollision -lLinearMath, with /usr/include/bullet added
+to the include path. physics_server.cpp pulls in everything through the
+umbrella header <bullet/btBulletDynamicsCommon.h> and is the only file that
+sees Bullet types.
+
+Verified on this machine (2026-12-02): clean build, ctest 10/10 green.
+TestMath covers the math-core conventions; TestEngine covers fixed-step
+_physics_process, queue_free end-of-frame, and the SceneTree singleton ->
+active engine tree; TestPhysics covers the contact-probe fixes (move_and_slide
+blocked/slide/wall-contact, shape-node move, reentry no-leak, constant linear
+velocity); TestLight covers the spotlight cone math; TestTexture covers Image
+pixel access + ImageTexture wrapping. The demos were verified via a one-shot
+render of the scene (per the commits that introduced them) on
+"4.6 (Core Profile) Mesa 22.3.6" / backend opengl3; the FPS demo walks a walled
+room with a capsule player and dynamic objects, and a synthesized ESC keypress
+quits cleanly (exit code 0).
+
+BACKEND QUIRK — Bullet on this machine (Debian libbullet-dev 3.24+dfsg)
+----------------------------------------------------------------------
+- All Bullet classes are declared in the GLOBAL namespace here: there is NO
+  "namespace bt { ... }" wrapper anywhere in /usr/include/bullet. Forward-declare
+  and use btRigidBody, btDiscreteDynamicsWorld, etc. UNQUALIFIED. Writing "bt::X"
+  silently creates a brand-new distinct type -> "cannot convert btX* to bt::X*"
+  errors that look like cascades but are real.
+- The old class name btCompoundCollisionShape does NOT exist in this version;
+  the class is btCompoundShape (it derives from btCollisionShape), and the
+  method to add children is addChildShape(localTransform, shape) — not addShape().
+- btTransform::setRotation(btMatrix3x3) does NOT exist in this version; construct
+  via btTransform(const btMatrix3x3&, const btVector3&).
+- m_el[i] IS row i (getRow(i) returns a reference to it), so the "row major"
+  ctor takes rotation-matrix rows straight through.
+- Raycast callbacks: RayResultCallback::hasHit() is NOT virtual; derive from
+  ClosestRayResultCallback and override only addSingleResult to add filters such
+  as excluding the querying body.
+
+BACKEND QUIRK — Mesa GLSL / OpenGL (this machine: Mesa 22.3.6)
+------------------------------------------------------------
+- Mesa's GLSL compiler optimizes away a uniform that is only used in a
+  conditional branch (the old u_has_texture case): glGetUniformLocation returns
+  -1 and the texture is never sampled. Always sample the texture and use a 1x1
+  white texture as the untextured fallback instead of a flag.
+- GL texture unit 0 is the default texture and samples to black; it cannot be
+  used as the "no texture" fallback. Bind an explicit 1x1 white texture.
+- The GL2 backend uses GLSL 120, where texture() is invalid (GLSL 130+); use
+  texture2D() there.
+
+NOT YET (candidates for Stage 05)
+---------------------------------
+- Physics joints/constraints and shape-shape queries (raycast is present;
+  sphere/box shape queries not yet).
+- Animation, skeletal mesh, scene serialization.
+- Shadow maps (lights carry shadow_* properties but the renderer ignores them).
+- Texture file codecs (only programmatic Image creation; machine is offline).
+- The remaining Material::Flags (other than FLAG_USE_VERTEX_LIGHTING) are
+  stored but not wired to the shader.
