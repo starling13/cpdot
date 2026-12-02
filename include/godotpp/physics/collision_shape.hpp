@@ -1,17 +1,19 @@
 #ifndef GODOTPP_COLLISION_SHAPE_HPP
 #define GODOTPP_COLLISION_SHAPE_HPP
 
+#include "godotpp/scene/spatial.hpp"
 #include "godotpp/physics/collision_object.hpp"
 
 namespace godot {
 
 // CollisionShape - a node that holds a collision Shape resource (Godot 3.x:
-// scene/3d/collision_shape.h). It is normally added as a child of a PhysicsBody
+// scene/3d/collision_shape.h). Like in Godot 3.6 it inherits from Spatial (not
+// CollisionObject). It is normally added as a child of a PhysicsBody
 // (RigidBody / StaticBody / KinematicBody). While it is in the tree it registers
 // itself as a shape owner of its CollisionObject parent, so the physics server
 // picks up the shape automatically. The node's own transform is the shape's
 // local offset/rotation relative to the body.
-class CollisionShape : public CollisionObject {
+class CollisionShape : public Spatial {
 public:
     CollisionShape() = default;
     virtual ~CollisionShape() = default;

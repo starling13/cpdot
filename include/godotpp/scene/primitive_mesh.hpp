@@ -44,7 +44,7 @@ private:
     void _generate_mesh();
 };
 
-// SphereMesh - a sphere mesh
+// SphereMesh - a sphere mesh (Godot 3.6: scene/resources/meshes/sphere_mesh.h)
 class SphereMesh : public Mesh {
 public:
     SphereMesh();
@@ -52,20 +52,28 @@ public:
 
     String get_class_name() const override { return "SphereMesh"; }
 
-    // Radius
+    // Radius of the sphere (Godot's 'radius', default 1.0)
     void set_radius(float p_radius);
     float get_radius() const { return radius; }
 
-    // Segments (horizontal and vertical)
-    void set_phi_segments(int p_segments);
-    int get_phi_segments() const { return phi_segments; }
+    // Full height of the sphere (Godot's 'height', default 2.0)
+    void set_height(float p_height);
+    float get_height() const { return height; }
 
-    void set_theta_segments(int p_segments);
-    int get_theta_segments() const { return theta_segments; }
+    // If true, a hemisphere is created rather than a full sphere (Godot's
+    // 'is_hemisphere', default false)
+    void set_is_hemisphere(bool p_hemisphere);
+    bool get_is_hemisphere() const { return is_hemisphere; }
 
-    // Openness (0 to PI*2, PI*2 = full sphere)
-    void set_openness(float p_openness);
-    float get_openness() const { return openness; }
+    // Number of radial segments on the sphere (Godot's 'radial_segments',
+    // default 64)
+    void set_radial_segments(int p_segments);
+    int get_radial_segments() const { return radial_segments; }
+
+    // Number of segments along the height of the sphere (Godot's 'rings',
+    // default 32)
+    void set_rings(int p_rings);
+    int get_rings() const { return rings; }
 
     // Mesh interface
     int get_surface_count() const override { return 1; }
@@ -80,9 +88,10 @@ public:
 
 private:
     float radius{1.0f};
-    int phi_segments{16};
-    int theta_segments{8};
-    float openness{PI * 2}; // Full sphere
+    float height{2.0f};
+    bool is_hemisphere{false};
+    int radial_segments{64};
+    int rings{32};
 
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;
@@ -92,7 +101,7 @@ private:
     void _generate_mesh();
 };
 
-// PlaneMesh - a simple plane mesh
+// PlaneMesh - a simple plane mesh (Godot 3.6: scene/resources/meshes/plane_mesh.h)
 class PlaneMesh : public Mesh {
 public:
     PlaneMesh();
@@ -100,13 +109,21 @@ public:
 
     String get_class_name() const override { return "PlaneMesh"; }
 
-    // Size (width and depth, height is always 0)
+    // Size (width and depth, height is always 0). Godot's default is (2, 2).
     void set_size(const Vector2& p_size);
     Vector2 get_size() const { return size; }
 
-    // Tessellation (segments)
-    void set_tessellation(const Vector2& p_tessellation);
-    Vector2 get_tessellation() const { return tessellation; }
+    // Subdivisions along the width (Godot's 'subdivide_width', default 0)
+    void set_subdivide_width(int p_subdivisions);
+    int get_subdivide_width() const { return subdivide_width; }
+
+    // Subdivisions along the depth (Godot's 'subdivide_depth', default 0)
+    void set_subdivide_depth(int p_subdivisions);
+    int get_subdivide_depth() const { return subdivide_depth; }
+
+    // Offset of the plane's center (Godot's 'center_offset', default (0, 0, 0))
+    void set_center_offset(const Vector3& p_offset) { center_offset = p_offset; }
+    Vector3 get_center_offset() const { return center_offset; }
 
     // Mesh interface
     int get_surface_count() const override { return 1; }
@@ -120,8 +137,10 @@ public:
     const std::vector<Vector2>& get_uvs() const override { return uvs; }
 
 private:
-    Vector2 size{1.0f, 1.0f};
-    Vector2 tessellation{1, 1};
+    Vector2 size{2.0f, 2.0f};
+    int subdivide_width{0};
+    int subdivide_depth{0};
+    Vector3 center_offset{Vector3::ZERO};
 
     std::vector<Vector3> vertices;
     std::vector<Vector3> normals;

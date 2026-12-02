@@ -30,14 +30,22 @@ public:
     void set_roughness(float p_roughness) { roughness = p_roughness; }
     float get_roughness() const { return roughness; }
 
-    // Specular intensity 0..1 (Godot's 'specular'): strength of the highlight.
-    void set_specular(float p_specular) { specular = p_specular; }
-    float get_specular() const { return specular; }
+    // Specular intensity 0..1 (Godot's 'metallic_specular'): strength of the highlight.
+    void set_metallic_specular(float p_specular) { metallic_specular = p_specular; }
+    float get_metallic_specular() const { return metallic_specular; }
 
-    // Emissive color (Godot's 'emissive_color'): self-illumination added on top
-    // of the shaded result, so the surface glows regardless of lighting.
+    // Emissive color (Godot's 'emission'): self-illumination added on top of the
+    // shaded result, so the surface glows regardless of lighting.
     void set_emissive(const Color& p_emissive) { emissive = p_emissive; }
     Color get_emissive() const { return emissive; }
+
+    // Emission energy (Godot's 'emission_energy'): multiplies the emissive color.
+    void set_emission_energy(float p_energy) { emission_energy = p_energy; }
+    float get_emission_energy() const { return emission_energy; }
+
+    // Whether emission is enabled (Godot's 'emission_enabled').
+    void set_emission_enabled(bool p_enabled) { emission_enabled = p_enabled; }
+    bool is_emission_enabled() const { return emission_enabled; }
 
     // Material flags (Godot's 'flags' property). The Flags enum values are bit
     // positions, so set_flag()/get_flag() operate on 1 << flag. Only the flags
@@ -82,11 +90,13 @@ protected:
     ~Material() override = default;
 
 private:
-    Color albedo{0.5f, 0.5f, 0.5f, 1.0f}; // Godot's default gray
+    Color albedo{1.0f, 1.0f, 1.0f, 1.0f}; // Godot's default white
     float metallic{0.0f};
     float roughness{1.0f};
-    float specular{0.5f};
+    float metallic_specular{0.5f};
     Color emissive{0.0f, 0.0f, 0.0f, 1.0f}; // unlit (black)
+    float emission_energy{1.0f};
+    bool emission_enabled{false};
     int flags{0};
 };
 

@@ -129,7 +129,7 @@ static Ref<Material> make_material(const Color& p_albedo, float p_metallic = 0.0
     material->set_albedo(p_albedo);
     material->set_metallic(p_metallic);
     material->set_roughness(p_roughness);
-    material->set_specular(p_specular);
+    material->set_metallic_specular(p_specular);
     material->set_emissive(p_emissive);
     return material;
 }
@@ -283,7 +283,8 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     // Textured floor (checkerboard) at y=0.
     Ref<PlaneMesh> floor_mesh(new PlaneMesh());
     floor_mesh->set_size(Vector2(30.0f, 30.0f));
-    floor_mesh->set_tessellation(Vector2(16.0f, 16.0f));
+    floor_mesh->set_subdivide_width(16);
+    floor_mesh->set_subdivide_depth(16);
     MeshInstance* floor = make_mesh_instance("Floor", floor_mesh, room_material,
                                               make_checkerboard(256));
     p_root->add_child(floor);
@@ -347,10 +348,13 @@ static void build_scene(Viewport* p_root, Player* p_player) {
         make_rigid_object(p_root, "Obj1", m, make_material(obj_colors[1], 1.0f, 0.3f, 0.8f),
                           Vector3(0.7f, 1.0f, 0.7f), obj_positions[1]);
     }
-    // 2: sphere — semi-metallic
+    // 2: sphere — semi-metallic. Godot 3.6's SphereMesh is an ellipsoid (XZ
+    // radius = radius, Y extent = height), so set height = 2 * radius to get a
+    // true sphere.
     {
         Ref<SphereMesh> m(new SphereMesh());
         m->set_radius(1.0f);
+        m->set_height(2.0f);
         make_rigid_object(p_root, "Obj2", m, make_material(obj_colors[2], 0.5f, 0.5f, 0.6f),
                           Vector3(1.0f, 1.0f, 1.0f), obj_positions[2]);
     }
@@ -358,6 +362,7 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     {
         Ref<SphereMesh> m(new SphereMesh());
         m->set_radius(0.5f);
+        m->set_height(1.0f);
         make_rigid_object(p_root, "Obj3", m, make_material(obj_colors[3], 0.0f, 1.0f, 0.5f),
                           Vector3(0.5f, 0.5f, 0.5f), obj_positions[3]);
     }
@@ -374,8 +379,9 @@ static void build_scene(Viewport* p_root, Player* p_player) {
     {
         Ref<SphereMesh> m(new SphereMesh());
         m->set_radius(1.3f);
-        m->set_phi_segments(32);
-        m->set_theta_segments(16);
+        m->set_height(2.6f);
+        m->set_radial_segments(32);
+        m->set_rings(16);
         make_rigid_object(p_root, "Hero", m,
                           make_material(Color(1.0f, 1.0f, 1.0f, 1.0f), 0.3f, 0.6f, 0.5f,
                                         Color(0.9f, 0.2f, 0.1f, 1.0f)),

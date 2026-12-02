@@ -280,6 +280,11 @@ void Node::_unhandled_input(const SDLWindow::InputState& p_input) {
     // Override in derived classes
 }
 
+void Node::_unhandled_key_input(const SDLWindow::InputState& p_input) {
+    (void)p_input;
+    // Override in derived classes
+}
+
 void Node::set_tree(SceneTree* p_tree) {
     tree = p_tree;
     inside_tree = true;
@@ -292,9 +297,10 @@ void Node::set_tree(SceneTree* p_tree) {
 
 void Node::process(float p_delta) {
     if (process_internal) {
+        process_delta_time = p_delta;
         _process(p_delta);
     }
-    
+
     // Process children
     for (auto& child : children) {
         child->process(p_delta);
@@ -303,9 +309,10 @@ void Node::process(float p_delta) {
 
 void Node::physics_process(float p_delta) {
     if (physics_process_internal) {
+        physics_process_delta_time = p_delta;
         _physics_process(p_delta);
     }
-    
+
     // Process children
     for (auto& child : children) {
         child->physics_process(p_delta);

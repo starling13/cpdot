@@ -82,6 +82,14 @@ static btCollisionShape* make_collision_shape(const Shape* p_shape) {
         // Bullet server makes this exact call).
         return new btCapsuleShape(capsule->get_radius(), capsule->get_height() * 0.5f);
     }
+    const CylinderShape* cylinder = dynamic_cast<const CylinderShape*>(p_shape);
+    if (cylinder) {
+        // Bullet's btCylinderShape is Y-aligned and takes half extents; the
+        // cylinder's half-extents are (radius, height/2, radius).
+        return new btCylinderShape(btVector3(cylinder->get_radius(),
+                                             cylinder->get_height() * 0.5f,
+                                             cylinder->get_radius()));
+    }
     return nullptr; // unknown shape type: the body simply has no collision shape
 }
 

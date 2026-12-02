@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cmath>
+#include <algorithm>
 #include "godotpp/scene/primitive_mesh.hpp"
 #include "godotpp/scene/mesh_instance.hpp"
 
@@ -63,15 +64,29 @@ void test_sphere_mesh() {
         exit(1);
     }
 
-    // Default segments
-    if (sphere->get_phi_segments() != 16) {
-        std::cerr << "FAIL: Default phi segments incorrect" << std::endl;
+    // Default segments (Godot 3.6 defaults)
+    if (sphere->get_radial_segments() != 64) {
+        std::cerr << "FAIL: Default radial segments incorrect" << std::endl;
         delete sphere;
         exit(1);
     }
 
-    if (sphere->get_theta_segments() != 8) {
-        std::cerr << "FAIL: Default theta segments incorrect" << std::endl;
+    if (sphere->get_rings() != 32) {
+        std::cerr << "FAIL: Default rings incorrect" << std::endl;
+        delete sphere;
+        exit(1);
+    }
+
+    // Default height (Godot 3.6)
+    if (!APPROX_EQ(sphere->get_height(), 2.0f, 0.001f)) {
+        std::cerr << "FAIL: Default sphere height incorrect" << std::endl;
+        delete sphere;
+        exit(1);
+    }
+
+    // Not a hemisphere by default
+    if (sphere->get_is_hemisphere()) {
+        std::cerr << "FAIL: Sphere should not be a hemisphere by default" << std::endl;
         delete sphere;
         exit(1);
     }
@@ -85,6 +100,45 @@ void test_sphere_mesh() {
 
     if (sphere->get_index_count() == 0) {
         std::cerr << "FAIL: SphereMesh has no indices" << std::endl;
+        delete sphere;
+        exit(1);
+    }
+
+    // Geometry check: every vertex lies on the sphere surface (distance from
+    // origin == radius) and the bounding box spans +/- radius.
+    const std::vector<Vector3>& verts = sphere->get_vertices();
+    float max_dev = 0.0f;
+    float min_x = 1e9f, max_x = -1e9f, min_y = 1e9f, max_y = -1e9f, min_z = 1e9f, max_z = -1e9f;
+    for (const Vector3& v : verts) {
+        float r = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        max_dev = std::max(max_dev, std::abs(r - 1.0f));
+        min_x = std::min(min_x, v.x); max_x = std::max(max_x, v.x);
+        min_y = std::min(min_y, v.y); max_y = std::max(max_y, v.y);
+        min_z = std::min(min_z, v.z); max_z = std::max(max_z, v.z);
+    }
+    if (!APPROX_EQ(max_dev, 0.0f, 0.01f)) {
+        std::cerr << "FAIL: Sphere vertex off the surface: " << max_dev << std::endl;
+        delete sphere;
+        exit(1);
+    }
+    if (!APPROX_EQ(min_x, -1.0f, 0.01f) || !APPROX_EQ(max_x, 1.0f, 0.01f) ||
+        !APPROX_EQ(min_y, -1.0f, 0.01f) || !APPROX_EQ(max_y, 1.0f, 0.01f) ||
+        !APPROX_EQ(min_z, -1.0f, 0.01f) || !APPROX_EQ(max_z, 1.0f, 0.01f)) {
+        std::cerr << "FAIL: Sphere bounding box incorrect" << std::endl;
+        delete sphere;
+        exit(1);
+    }
+
+    // Hemisphere: base at y=0, top at y=height, still on the unit sphere.
+    sphere->set_is_hemisphere(true);
+    sphere->set_height(1.0f);
+    const std::vector<Vector3>& hverts = sphere->get_vertices();
+    float hmin_y = 1e9f, hmax_y = -1e9f;
+    for (const Vector3& v : hverts) {
+        hmin_y = std::min(hmin_y, v.y); hmax_y = std::max(hmax_y, v.y);
+    }
+    if (!APPROX_EQ(hmin_y, 0.0f, 0.01f) || !APPROX_EQ(hmax_y, 1.0f, 0.01f)) {
+        std::cerr << "FAIL: Hemisphere y range incorrect: [" << hmin_y << ", " << hmax_y << "]" << std::endl;
         delete sphere;
         exit(1);
     }
@@ -106,11 +160,18 @@ void test_plane_mesh() {
 
     PlaneMesh* plane = new PlaneMesh();
 
-    // Default size should be (1, 1)
+    // Default size should be (2, 2) (Godot 3.6)
     Vector2 size = plane->get_size();
-    if (!APPROX_EQ(size.x, 1, 0.001f) || 
-        !APPROX_EQ(size.y, 1, 0.001f)) {
+    if (!APPROX_EQ(size.x, 2, 0.001f) ||
+        !APPROX_EQ(size.y, 2, 0.001f)) {
         std::cerr << "FAIL: Default plane size incorrect" << std::endl;
+        delete plane;
+        exit(1);
+    }
+
+    // Default subdivisions are 0 (Godot 3.6)
+    if (plane->get_subdivide_width() != 0 || plane->get_subdivide_depth() != 0) {
+        std::cerr << "FAIL: Default plane subdivisions incorrect" << std::endl;
         delete plane;
         exit(1);
     }

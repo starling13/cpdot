@@ -143,7 +143,8 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     // Visual floor mesh (textured checkerboard), matching the collider's top.
     Ref<PlaneMesh> floor_mesh(new PlaneMesh());
     floor_mesh->set_size(Vector2(30.0f, 30.0f));
-    floor_mesh->set_tessellation(Vector2(8.0f, 8.0f));
+    floor_mesh->set_subdivide_width(8);
+    floor_mesh->set_subdivide_depth(8);
     MeshInstance* floor = make_mesh_instance("Floor", floor_mesh, Color(1.0f, 1.0f, 1.0f, 1.0f),
                                               make_checkerboard(256));
     p_root->add_child(floor);
@@ -185,6 +186,7 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
         if (i == 1) {
             Ref<SphereMesh> sphere(new SphereMesh());
             sphere->set_radius(0.9f);
+            sphere->set_height(1.8f); // height = 2 * radius => true sphere
             satellite_mesh = sphere;
         } else {
             Ref<BoxMesh> box(new BoxMesh());
@@ -223,8 +225,9 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
 
     Ref<SphereMesh> lod_hi_mesh(new SphereMesh());
     lod_hi_mesh->set_radius(1.0f);
-    lod_hi_mesh->set_phi_segments(32);
-    lod_hi_mesh->set_theta_segments(16);
+    lod_hi_mesh->set_height(2.0f); // height = 2 * radius => true sphere
+    lod_hi_mesh->set_radial_segments(32);
+    lod_hi_mesh->set_rings(16);
     MeshInstance* lod_hi = make_mesh_instance("LODHighest", lod_hi_mesh, Color::from_hsv(330.0f, 0.5f, 0.9f));
     lod_hi->set_lod_range(12.0f);
 
@@ -241,8 +244,9 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     // A hero sphere with a radial-gradient texture.
     Ref<SphereMesh> hero_mesh(new SphereMesh());
     hero_mesh->set_radius(1.4f);
-    hero_mesh->set_phi_segments(32);
-    hero_mesh->set_theta_segments(16);
+    hero_mesh->set_height(2.8f); // height = 2 * radius => true sphere
+    hero_mesh->set_radial_segments(32);
+    hero_mesh->set_rings(16);
     MeshInstance* hero = make_mesh_instance("Hero", hero_mesh, Color(1.0f, 1.0f, 1.0f, 1.0f),
                                              make_radial_gradient(256));
     hero->set_position(Vector3(0.0f, 1.4f, 0.0f));
@@ -253,8 +257,9 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     orbiter->set_name("Orbiter");
     Ref<SphereMesh> orb_mesh(new SphereMesh());
     orb_mesh->set_radius(0.8f);
-    orb_mesh->set_phi_segments(24);
-    orb_mesh->set_theta_segments(12);
+    orb_mesh->set_height(1.6f); // height = 2 * radius => true sphere
+    orb_mesh->set_radial_segments(24);
+    orb_mesh->set_rings(12);
     MeshInstance* orb_vis = make_mesh_instance("Visual", orb_mesh, Color::from_hsv(20.0f, 0.8f, 0.95f));
     orbiter->add_child(orb_vis);
     orbiter->set_position(Vector3(6.0f, 3.5f, 0.0f));

@@ -11,6 +11,14 @@ namespace godot {
 class Shape : public Resource {
 public:
     String get_class_name() const override { return "Shape"; }
+
+    // Collision margin (Godot's 'margin', default 0.04): the shape is inflated by
+    // this amount so that small gaps don't slip through.
+    void set_margin(float p_margin) { margin = p_margin; }
+    float get_margin() const { return margin; }
+
+protected:
+    float margin{0.04f};
 };
 
 // BoxShape - box collision shape (Godot 3.6: scene/resources/shapes/box_shape.h).
@@ -57,6 +65,26 @@ public:
 
 private:
     float height{1.0f};
+    float radius{1.0f};
+};
+
+// CylinderShape - cylinder collision shape (Godot 3.6:
+// scene/resources/shapes/cylinder_shape.h). The cylinder is centered on the
+// origin with its axis along Y. Default height 2.0, radius 1.0.
+class CylinderShape : public Shape {
+public:
+    // The full height of the cylinder. Default 2.0.
+    void set_height(float p_height) { height = p_height; }
+    float get_height() const { return height; }
+
+    // The cylinder's radius. Default 1.0.
+    void set_radius(float p_radius) { radius = p_radius; }
+    float get_radius() const { return radius; }
+
+    String get_class_name() const override { return "CylinderShape"; }
+
+private:
+    float height{2.0f};
     float radius{1.0f};
 };
 

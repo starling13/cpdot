@@ -43,12 +43,22 @@ public:
     void set_receive_shadow(bool p_enabled);
     bool has_receive_shadow() const { return receive_shadow; }
 
+    // Whether software skinning transforms the vertex normals (Godot's
+    // 'software_skinning_transform_normals', default true).
+    void set_software_skinning_transform_normals(bool p_enabled) {
+        software_skinning_transform_normals = p_enabled;
+    }
+    bool is_software_skinning_transform_normals() const {
+        return software_skinning_transform_normals;
+    }
+
 private:
     Ref<Mesh> mesh;
     Ref<Material> surface_material_override;
     Ref<Texture> texture;
     CastingMode cast_shadow{CASTING_SHADOWS_OMNI};
     bool receive_shadow{true};
+    bool software_skinning_transform_normals{true};
 };
 
 } // namespace godot

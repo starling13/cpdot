@@ -3,7 +3,7 @@
 namespace godot {
 
 void CollisionShape::_enter_tree() {
-    CollisionObject::_enter_tree();
+    Spatial::_enter_tree();
 
     // Capture the parent now: _remove_child clears get_parent() before the
     // EXIT_TREE notification, so it is not available in _exit_tree.
@@ -26,7 +26,7 @@ void CollisionShape::_exit_tree() {
         parent_owner_id = -1;
     }
     registered_parent_ = nullptr;
-    CollisionObject::_exit_tree();
+    Spatial::_exit_tree();
 }
 
 } // namespace godot

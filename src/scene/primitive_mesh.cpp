@@ -115,18 +115,23 @@ void SphereMesh::set_radius(float p_radius) {
     _generate_mesh();
 }
 
-void SphereMesh::set_phi_segments(int p_segments) {
-    phi_segments = p_segments;
+void SphereMesh::set_height(float p_height) {
+    height = p_height;
     _generate_mesh();
 }
 
-void SphereMesh::set_theta_segments(int p_segments) {
-    theta_segments = p_segments;
+void SphereMesh::set_is_hemisphere(bool p_hemisphere) {
+    is_hemisphere = p_hemisphere;
     _generate_mesh();
 }
 
-void SphereMesh::set_openness(float p_openness) {
-    openness = p_openness;
+void SphereMesh::set_radial_segments(int p_segments) {
+    radial_segments = p_segments;
+    _generate_mesh();
+}
+
+void SphereMesh::set_rings(int p_rings) {
+    rings = p_rings;
     _generate_mesh();
 }
 
@@ -144,34 +149,45 @@ void SphereMesh::_generate_mesh() {
     indices.clear();
     uvs.clear();
 
-    float y_start = std::cos(openness);
-    float y_end = -1.0f;
+    // The sphere's XZ radius is `radius`; the Y semi-axis is `height / 2` for a
+    // full sphere (spanning -height/2..+height/2) and `height` for a hemisphere
+    // (base at y=0, top at y=height). This matches Godot's convention that a
+    // regular hemisphere has height == radius.
+    float h = is_hemisphere ? height : height * 0.5f;
+    float y_min = is_hemisphere ? 0.0f : -h;
+    float y_max = h;
+    float inv_h = (h > 0.0f) ? 1.0f / h : 0.0f;
 
-    for (int iy = 0; iy <= theta_segments; ++iy) {
-        float y = y_start + (y_end - y_start) * iy / static_cast<float>(theta_segments);
-        float ring_radius = std::sqrt(1.0f - y * y);
+    for (int iy = 0; iy <= rings; ++iy) {
+        float y = y_min + (y_max - y_min) * iy / static_cast<float>(rings);
+        float t = y * inv_h; // 0 at the base, 1 at the top
+        float t2 = t * t;
+        float ring_radius = radius * std::sqrt(t2 < 1.0f ? 1.0f - t2 : 0.0f);
 
-        float theta = iy / static_cast<float>(theta_segments) * PI;
-
-        for (int ix = 0; ix <= phi_segments; ++ix) {
-            float phi = ix / static_cast<float>(phi_segments) * PI * 2;
+        for (int ix = 0; ix <= radial_segments; ++ix) {
+            float phi = ix / static_cast<float>(radial_segments) * PI * 2;
 
             float x = std::cos(phi) * ring_radius;
             float z = std::sin(phi) * ring_radius;
 
-            vertices.push_back(Vector3(x, y, z) * radius);
-            normals.push_back(Vector3(x, y, z)); // Normal is the same as position for unit sphere
-            // UV: u wraps around the pole (phi), v goes from top to bottom (theta).
-            uvs.push_back(Vector2(ix / static_cast<float>(phi_segments),
-                                  iy / static_cast<float>(theta_segments)));
+            vertices.push_back(Vector3(x, y, z));
+            // Normal of the ellipsoid with semi-axes (radius, h, radius).
+            float r2 = radius * radius;
+            float h2 = h * h;
+            Vector3 n(r2 > 0.0f ? x / r2 : 0.0f, h2 > 0.0f ? y / h2 : 0.0f,
+                      r2 > 0.0f ? z / r2 : 0.0f);
+            normals.push_back(n.normalized());
+            // UV: u wraps around the pole (phi), v goes from base to top.
+            uvs.push_back(Vector2(ix / static_cast<float>(radial_segments),
+                                  iy / static_cast<float>(rings)));
         }
     }
 
     // Generate indices
-    for (int iy = 0; iy < theta_segments; ++iy) {
-        for (int ix = 0; ix < phi_segments; ++ix) {
-            int first = iy * (phi_segments + 1) + ix;
-            int second = first + phi_segments + 1;
+    for (int iy = 0; iy < rings; ++iy) {
+        for (int ix = 0; ix < radial_segments; ++ix) {
+            int first = iy * (radial_segments + 1) + ix;
+            int second = first + radial_segments + 1;
 
             // Two triangles per quad
             indices.push_back(first);
@@ -199,8 +215,13 @@ void PlaneMesh::set_size(const Vector2& p_size) {
     _generate_mesh();
 }
 
-void PlaneMesh::set_tessellation(const Vector2& p_tessellation) {
-    tessellation = p_tessellation;
+void PlaneMesh::set_subdivide_width(int p_subdivisions) {
+    subdivide_width = p_subdivisions;
+    _generate_mesh();
+}
+
+void PlaneMesh::set_subdivide_depth(int p_subdivisions) {
+    subdivide_depth = p_subdivisions;
     _generate_mesh();
 }
 
@@ -221,11 +242,15 @@ void PlaneMesh::_generate_mesh() {
     float hw = size.x * 0.5f;
     float hd = size.y * 0.5f;
 
-    int tw = static_cast<int>(tessellation.x) + 1;
-    int td = static_cast<int>(tessellation.y) + 1;
+    // A subdivision count of 0 means the base quad (1 segment), so the number
+    // of segments is always at least 1 (no division by zero).
+    int segments_w = subdivide_width + 1;
+    int segments_d = subdivide_depth + 1;
+    int tw = segments_w + 1;
+    int td = segments_d + 1;
 
-    float step_w = size.x / tessellation.x;
-    float step_d = size.y / tessellation.y;
+    float step_w = size.x / segments_w;
+    float step_d = size.y / segments_d;
 
     // Generate vertices
     for (int iy = 0; iy < td; ++iy) {
@@ -233,11 +258,12 @@ void PlaneMesh::_generate_mesh() {
             float x = -hw + ix * step_w;
             float z = -hd + iy * step_d;
 
-            vertices.push_back(Vector3(x, 0, z));
+            vertices.push_back(
+                    Vector3(x + center_offset.x, center_offset.y, z + center_offset.z));
             normals.push_back(Vector3(0, 1, 0)); // All normals point up (+Y)
             // UV: u across width, v across depth, mapped to [0,1].
-            uvs.push_back(Vector2(ix / static_cast<float>(tessellation.x),
-                                  iy / static_cast<float>(tessellation.y)));
+            uvs.push_back(Vector2(ix / static_cast<float>(segments_w),
+                                  iy / static_cast<float>(segments_d)));
         }
     }
 

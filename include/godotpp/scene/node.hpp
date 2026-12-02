@@ -61,6 +61,19 @@ public:
     void set_name(const String& p_name);
     String get_name() const { return name; }
 
+    // File name (Godot's 'filename')
+    void set_filename(const String& p_filename) { filename = p_filename; }
+    String get_filename() const { return filename; }
+
+    // Whether the node's name is unique within its owner (Godot's
+    // 'unique_name_in_owner')
+    void set_unique_name_in_owner(bool p_enable) { unique_name_in_owner = p_enable; }
+    bool is_unique_name_in_owner() const { return unique_name_in_owner; }
+
+    // Physics interpolation mode (Godot's 'physics_interpolation_mode'); 0 = off
+    void set_physics_interpolation_mode(int p_mode) { physics_interpolation_mode = p_mode; }
+    int get_physics_interpolation_mode() const { return physics_interpolation_mode; }
+
     // Parent/children
     void add_child(Node* p_child, bool p_force_readable_name = false);
     void remove_child(Node* p_child);
@@ -96,6 +109,25 @@ public:
     void set_physics_process(bool p_enable);
     bool is_physics_processing() const { return physics_process_internal; }
 
+    // Input processing (Godot's set_process_input / is_processing_input, etc.)
+    void set_process_input(bool p_enable) { process_input_internal = p_enable; }
+    bool is_processing_input() const { return process_input_internal; }
+    void set_process_unhandled_input(bool p_enable) { process_unhandled_input_internal = p_enable; }
+    bool is_processing_unhandled_input() const { return process_unhandled_input_internal; }
+    void set_process_unhandled_key_input(bool p_enable) { process_unhandled_key_input_internal = p_enable; }
+    bool is_processing_unhandled_key_input() const { return process_unhandled_key_input_internal; }
+
+    // Whether this node should process (Godot's can_process)
+    bool can_process() const { return process_internal; }
+
+    // Delta time of the last process / physics_process call (Godot's
+    // get_process_delta_time / get_physics_process_delta_time)
+    float get_process_delta_time() const { return process_delta_time; }
+    float get_physics_process_delta_time() const { return physics_process_delta_time; }
+
+    // Reset physics interpolation (Godot's reset_physics_interpolation)
+    void reset_physics_interpolation() {}
+
     // Pause mode
     void set_pause_mode(ProcessMode p_mode);
     ProcessMode get_pause_mode() const { return pause_mode; }
@@ -120,6 +152,7 @@ public:
     // the earlier _input() (simplified: both are called, override as needed).
     virtual void _input(const SDLWindow::InputState& p_input);
     virtual void _unhandled_input(const SDLWindow::InputState& p_input);
+    virtual void _unhandled_key_input(const SDLWindow::InputState& p_input);
 
     // Internal - called by SceneTree
     void set_tree(SceneTree* p_tree);
@@ -134,16 +167,26 @@ public:
 
 protected:
     String name;
+    String filename;
     Node* parent{nullptr};
     List<Node*> children;
     Node* owner{nullptr};
     Set<String> groups;
-    
+    bool unique_name_in_owner{false};
+
     // Processing
     bool process_internal{false};
     bool physics_process_internal{false};
+    bool process_input_internal{false};
+    bool process_unhandled_input_internal{false};
+    bool process_unhandled_key_input_internal{false};
     int process_priority{0};
     ProcessMode pause_mode{PROCESS_MODE_INHERIT};
+    int physics_interpolation_mode{0};
+
+    // Delta time of the last process / physics_process call
+    float process_delta_time{0.0f};
+    float physics_process_delta_time{0.0f};
     
     // Tree state
     bool inside_tree{false};
@@ -191,6 +234,26 @@ public:
     void set_pause(bool p_paused);
     bool is_paused() const { return paused; }
 
+    // Whether the tree accepts the quit signal (Godot's 'auto_accept_quit')
+    void set_auto_accept_quit(bool p_enable) { auto_accept_quit = p_enable; }
+    bool is_auto_accept_quit() const { return auto_accept_quit; }
+
+    // Whether to show collision debug info (Godot's 'debug_collisions_hint')
+    void set_debug_collisions_hint(bool p_enable) { debug_collisions_hint = p_enable; }
+    bool is_debug_collisions_hint() const { return debug_collisions_hint; }
+
+    // Whether to show navigation debug info (Godot's 'debug_navigation_hint')
+    void set_debug_navigation_hint(bool p_enable) { debug_navigation_hint = p_enable; }
+    bool is_debug_navigation_hint() const { return debug_navigation_hint; }
+
+    // Whether to use physics interpolation (Godot's 'physics_interpolation')
+    void set_physics_interpolation(bool p_enable) { physics_interpolation = p_enable; }
+    bool is_physics_interpolation() const { return physics_interpolation; }
+
+    // Whether to quit on go back (Godot's 'quit_on_go_back')
+    void set_quit_on_go_back(bool p_enable) { quit_on_go_back = p_enable; }
+    bool is_quit_on_go_back() const { return quit_on_go_back; }
+
     // Find nodes in tree
     Node* get_node(const NodePath& p_path) const;
     List<Node*> get_nodes_in_group(const String& p_group) const;
@@ -211,6 +274,11 @@ private:
 
     Node* root{nullptr};
     bool paused{false};
+    bool auto_accept_quit{true};
+    bool debug_collisions_hint{false};
+    bool debug_navigation_hint{false};
+    bool physics_interpolation{false};
+    bool quit_on_go_back{true};
     List<Node*> queued_for_free;
 };
 

@@ -269,10 +269,10 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
     view_projection.fill_gl_column_major(vp_data);
 
     // Material parameters (fall back to the Material defaults when null).
-    const Color albedo = p_material ? p_material->get_albedo() : Color(0.5f, 0.5f, 0.5f, 1.0f);
+    const Color albedo = p_material ? p_material->get_albedo() : Color(1.0f, 1.0f, 1.0f, 1.0f);
     const float metallic = p_material ? p_material->get_metallic() : 0.0f;
     const float roughness = p_material ? p_material->get_roughness() : 1.0f;
-    const float specular = p_material ? p_material->get_specular() : 0.5f;
+    const float specular = p_material ? p_material->get_metallic_specular() : 0.5f;
     const Color emissive = p_material ? p_material->get_emissive() : Color(0.0f, 0.0f, 0.0f, 1.0f);
     const bool vertex_lighting = p_material ? p_material->get_flag(Material::FLAG_USE_VERTEX_LIGHTING) : false;
 
