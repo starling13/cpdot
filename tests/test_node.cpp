@@ -239,10 +239,50 @@ void test_nested_tree() {
     std::cout << "PASS" << std::endl;
 }
 
+void test_queue_free_pre_attached_subtree() {
+    std::cout << "Test: queue_free defers for pre-attached subtree" << std::endl;
+
+    // Engine usage pattern: the scene is built first, then attached to the tree.
+    SceneTree tree;
+    Node* root = new Node();
+    root->set_name("Root");
+    tree.set_root(root); // caller keeps ownership (project convention)
+
+    Node* a = new Node();
+    a->set_name("A");
+    Node* b = new Node();
+    b->set_name("B");
+    a->add_child(b); // pre-attached: b enters the tree only via a
+
+    root->add_child(a);
+
+    if (!b->is_inside_tree()) {
+        std::cerr << "FAIL: pre-attached descendant must be inside the tree" << std::endl;
+        exit(1);
+    }
+
+    // queue_free must defer until end of frame even for descendants attached
+    // before their ancestor entered the tree (the SceneTree back-pointer has to
+    // propagate recursively, not just to the direct child).
+    b->queue_free();
+    if (a->get_child_count() != 1) {
+        std::cerr << "FAIL: queued node must stay attached until end of frame" << std::endl;
+        exit(1);
+    }
+
+    tree._process_queued_frees();
+    if (a->get_child_count() != 0) {
+        std::cerr << "FAIL: queued node must be gone after the end-of-frame pass" << std::endl;
+        exit(1);
+    }
+
+    std::cout << "PASS" << std::endl;
+}
+
 int main() {
     std::cout << "=== GodotPP Node Tests ===" << std::endl;
     std::cout << std::endl;
-    
+
     test_node_creation();
     test_parent_child();
     test_node_path();
@@ -250,6 +290,7 @@ int main() {
     test_groups();
     test_scene_tree();
     test_nested_tree();
+    test_queue_free_pre_attached_subtree();
     
     std::cout << std::endl;
     std::cout << "All tests passed!" << std::endl;

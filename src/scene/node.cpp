@@ -71,14 +71,11 @@ void Node::add_child(Node* p_child, bool p_force_readable_name) {
 }
 
 void Node::_add_child(Node* p_child, bool p_force_readable_name) {
-    // Set parent
+    // Set parent and tree membership (flag + back-pointer) for the child and
+    // all its descendants. A node may be added to the tree while already
+    // carrying pre-attached children (added before the parent entered the
+    // tree); those descendants must inherit the parent's tree membership.
     p_child->parent = this;
-    p_child->tree = tree;
-
-    // Recursively set inside_tree for the child and all its descendants.
-    // A node may be added to the tree while already carrying pre-attached
-    // children (added before the parent entered the tree); those descendants
-    // must inherit the parent's tree membership.
     _set_inside_tree_recursive(p_child, inside_tree);
 
     // Generate readable name if requested
@@ -350,12 +347,16 @@ void Node::_update_path() {
     // In a full implementation, this would notify all nodes of path change
 }
 
-// Recursively set the inside_tree flag for a node and all its descendants.
-// Needed because a node can be added to the tree while already carrying
-// pre-attached children (added to it before the parent entered the tree);
-// those descendants must inherit the parent's tree membership.
+// Recursively set tree membership for a node and all its descendants: both the
+// inside_tree flag AND the SceneTree back-pointer. Needed because a node can be
+// added to the tree while already carrying pre-attached children (added to it
+// before the parent entered the tree); those descendants must inherit the
+// parent's tree membership. The two states must stay in sync: queue_free()
+// defers only when the back-pointer is set, so a flag without a pointer would
+// make it delete immediately instead of at end of frame.
 void Node::_set_inside_tree_recursive(Node* p_node, bool p_value) {
     p_node->inside_tree = p_value;
+    p_node->tree = p_value ? tree : nullptr; // 'tree' is the caller's (parent's) pointer
     for (auto& child : p_node->children) {
         _set_inside_tree_recursive(child, p_value);
     }
