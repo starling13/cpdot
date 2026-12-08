@@ -227,7 +227,13 @@ struct SurfaceBuilder {
         if (it != dedup.end()) return it->second;
         int idx = static_cast<int>(vertices.size());
         vertices.push_back(p_data.positions[p_vi]);
-        uvs.push_back(p_ti >= 0 ? p_data.uvs[p_ti] : Vector2(0.5f, 0.5f));
+        Vector2 uv = p_ti >= 0 ? p_data.uvs[p_ti] : Vector2(0.5f, 0.5f);
+        // The Wavefront spec places (0,0) at the bottom-left of the texture
+        // image, but this engine uploads image data as-is to GL (the image's
+        // top row maps to v=0). Flip v so the texture lands in the right
+        // place on the model.
+        uv.y = 1.0f - uv.y;
+        uvs.push_back(uv);
         has_uv = has_uv || (p_ti >= 0);
         normals.push_back(p_ni >= 0 ? p_data.normals[p_ni] : Vector3());
         normal_explicit.push_back(p_ni >= 0);
