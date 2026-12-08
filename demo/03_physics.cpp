@@ -1,17 +1,23 @@
-// GodotPP interactive demo.
+// Demo 03 - physics.
 //
-// Shows the scene/mesh stack through a replaceable rendering backend (SDL2 +
-// OpenGL, GL3/GL2) with real per-object lighting and texture sampling, and the
-// Godot-faithful physics hierarchy (StaticBody / RigidBody / KinematicBody,
-// CollisionShape nodes, and the Bullet-backed PhysicsServer).
+// Shows the Godot-faithful physics hierarchy (StaticBody / RigidBody /
+// KinematicBody, CollisionShape nodes, and the Bullet-backed PhysicsServer)
+// through a replaceable rendering backend (SDL2 + OpenGL, GL3/GL2) with real
+// per-object lighting and texture sampling. A floor (StaticBody) supports a row
+// of dynamic boxes and balls that drop and settle, plus a spin group,
+// parametric meshes, an LOD demo, a hero sphere, an orbiting KinematicBody and
+// three lights.
+//
+// The Engine owns the window, renderer, scene tree and physics server and runs
+// the frame loop; this demo only builds the scene (a Node tree) and hands it to
+// the Engine. The orbit camera is a node that reacts to mouse input via _input.
 
-#include <chrono>
+#include <cmath>
 #include <iostream>
-#include <unistd.h>
 
+#include "godotpp/engine.hpp"
 #include "godotpp/render/sdl_window.hpp"
-#include "godotpp/render/renderer.hpp"
-#include "godotpp/scene/viewport.hpp"
+#include "godotpp/scene/node.hpp"
 #include "godotpp/scene/camera.hpp"
 #include "godotpp/scene/light.hpp"
 #include "godotpp/scene/image.hpp"
@@ -24,14 +30,8 @@
 #include "godotpp/physics/kinematic_body.hpp"
 #include "godotpp/physics/shape.hpp"
 #include "godotpp/physics/collision_shape.hpp"
-#include "godotpp/physics/physics_server.hpp"
 
 using namespace godot;
-
-static long long now_ms() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch()).count();
-}
 
 // A Spatial whose children slowly orbit around the Y axis
 class SpinGroup : public Spatial {
@@ -127,7 +127,44 @@ static Ref<Texture> make_radial_gradient(int p_size) {
     return tex;
 }
 
-static void build_scene(Viewport* p_root, Camera** p_camera_out) {
+// An orbit camera: the camera sits on a sphere around a target point and is
+// rotated by dragging the mouse. It is a node so the Engine dispatches mouse
+// input to it via _input(); it positions the camera every frame in _process.
+class OrbitCamera : public Node {
+public:
+    OrbitCamera() { set_process(true); }
+
+    String get_class_name() const override { return "OrbitCamera"; }
+
+    void set_camera(Camera* p_cam) { camera = p_cam; }
+
+    void _input(const SDLWindow::InputState& p_input) override {
+        yaw += p_input.mouse_dx * 0.008f;
+        pitch -= p_input.mouse_dy * 0.008f;
+        if (pitch < -1.45f) pitch = -1.45f;
+        if (pitch > -0.05f) pitch = -0.05f;
+    }
+
+    void _process(float p_delta) override {
+        (void)p_delta;
+        // Place the camera on the orbit sphere and aim it at the target.
+        float cos_pitch = std::cos(pitch);
+        Vector3 position(target.x + std::sin(yaw) * cos_pitch * distance,
+                         target.y + std::sin(pitch) * -distance,
+                         target.z + std::cos(yaw) * cos_pitch * distance);
+        camera->set_position(position);
+        camera->look_at(target);
+    }
+
+private:
+    Camera* camera{nullptr};
+    const Vector3 target{0.0f, 1.5f, 0.0f};
+    float yaw{0.9f};
+    float pitch{-0.42f};
+    const float distance{16.0f};
+};
+
+static void build_scene(Node* p_root, Camera** p_camera_out) {
     // Ground: a StaticBody (floor) with a CollisionShape child, textured with a
     // checkerboard. The collider lives on its own node (Godot-style).
     StaticBody* floor_body = new StaticBody();
@@ -298,7 +335,7 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
     spot->set_rotation(Vector3(-PI * 0.5f, 0.0f, 0.0f));
     p_root->add_child(spot);
 
-    // Camera is a direct child of the root viewport (local space == world space)
+    // Camera is a direct child of the root (local space == world space)
     Camera* camera = new Camera();
     camera->set_name("Camera");
     camera->set_fov(70.0f);
@@ -307,104 +344,33 @@ static void build_scene(Viewport* p_root, Camera** p_camera_out) {
 }
 
 int main() {
-    std::cout << "=== GodotPP Demo (physics + lighting + textures) ===" << std::endl;
+    std::cout << "=== GodotPP demo 03: physics (boxes + balls) ===" << std::endl;
 
-    SDLWindow window;
-    if (!window.create("GodotPP - replaceable renderer demo", 1280, 720)) {
-        std::cerr << "Failed to create a window with an OpenGL context." << std::endl;
-        return 1;
-    }
+    Engine engine;
+    engine.set_window_title("GodotPP - 03 physics");
+    engine.set_window_size(1280, 720);
+    engine.set_render_fps(60);
+    engine.set_physics_step(1.0f / 60.0f);
+    engine.set_thread_model(Engine::SINGLE);
 
-    std::cout << "GL context : " << window.get_gl_version_string().utf8() << std::endl;
-    std::cout << "GL renderer: " << window.get_gl_renderer_string().utf8() << std::endl;
-
-    // The replaceable part: pick the backend for whatever context we actually got
-    std::unique_ptr<Renderer> renderer = Renderer::create(window.get_gl_major_version(),
-                                                         window.get_gl_minor_version());
-    std::cout << "Backend    : " << renderer->get_name() << std::endl;
-
-    SceneTree tree; // local (non-singleton) scene; its destructor frees the root subtree
-    Viewport* root_viewport = new Viewport();
-    root_viewport->set_name("RootViewport");
-    tree.set_root(root_viewport); // caller keeps ownership, as with all set_root() use in this project
-
-    root_viewport->attach_renderer(std::move(renderer));
-    Error err = root_viewport->initialize_rendering(window.get_width(), window.get_height());
-    if (err != OK) {
-        std::cerr << "Renderer initialization failed: " << error_string(err) << std::endl;
-        return 1;
-    }
+    Node* root = new Node();
+    root->set_name("Scene");
 
     Camera* camera = nullptr;
-    build_scene(root_viewport, &camera);
+    build_scene(root, &camera);
+
+    // Orbit camera (drag with the mouse to orbit).
+    OrbitCamera* orbit = new OrbitCamera();
+    orbit->set_name("OrbitCamera");
+    orbit->set_camera(camera);
+    root->add_child(orbit);
+
+    engine.set_root(root);
 
     std::cout << "Drag with the mouse to orbit, ESC or window close to quit." << std::endl;
 
-    // Orbit state (spherical coordinates around a target point)
-    const Vector3 target(0.0f, 1.5f, 0.0f);
-    float yaw = 0.9f;
-    float pitch = -0.42f;
-    const float distance = 16.0f;
+    engine.run();
 
-    bool running = true;
-    long long last_ms = now_ms();
-
-    while (running) {
-        long long now = now_ms();
-        float dt = static_cast<float>(now - last_ms) / 1000.0f;
-        last_ms = now;
-        if (dt > 0.1f) dt = 0.1f;
-
-        SDLWindow::InputState input = window.poll_events();
-        if (input.quit) {
-            running = false;
-        }
-
-        // Orbit controls: left mouse drag
-        if (input.mouse_dx != 0.0f || input.mouse_dy != 0.0f) {
-            yaw += input.mouse_dx * 0.008f;
-            pitch -= input.mouse_dy * 0.008f;
-            if (pitch < -1.45f) pitch = -1.45f;
-            if (pitch > -0.05f) pitch = -0.05f;
-        }
-
-        // Place the camera on the orbit sphere and aim it at the target
-        float cos_pitch = std::cos(pitch);
-        Vector3 position(target.x + std::sin(yaw) * cos_pitch * distance,
-                         target.y + std::sin(pitch) * -distance,
-                         target.z + std::cos(yaw) * cos_pitch * distance);
-        camera->set_position(position);
-        camera->look_at(target);
-
-        // Godot frame order: input -> physics (fixed 1/60 s steps, with an
-        // accumulator inside the server) -> process -> render. Runs before
-        // rendering so a frame draws the just-simulated positions.
-        PhysicsServer::get_singleton()->advance_stepped(dt, [&](float step) {
-            tree.physics_process(step);
-        });
-
-        tree.process(dt);
-
-        if (input.width > 0 && input.height > 0) {
-            root_viewport->update_viewport_size(input.width, input.height);
-        }
-
-        root_viewport->render_frame();
-        window.swap_buffers();
-
-        // Cap at ~60 fps to keep CPU usage sane on fast machines
-        long long frame_time = now_ms() - now;
-        if (frame_time < 16) {
-            usleep(static_cast<useconds_t>((16 - frame_time) * 1000));
-        }
-    }
-
-    tree.set_root(nullptr); // detach: bodies unregister during _exit_tree
-    delete root_viewport;   // frees the whole scene subtree + releases mesh/material refs
-
-    PhysicsServer::get_singleton()->shutdown(); // release the Bullet world
-
-    window.destroy();
     std::cout << "Bye." << std::endl;
     return 0;
 }

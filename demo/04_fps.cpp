@@ -37,7 +37,7 @@ using namespace godot;
 
 // ---------------------------------------------------------------------------
 // Programmatic textures (the engine's Image has no file decoder, so all textures
-// are synthesized here. The demo/fps/textures/ folder holds any downloaded
+// are synthesized here. The demo/04_fps_textures/ folder holds any downloaded
 // reference images.)
 // ---------------------------------------------------------------------------
 static Ref<Texture> make_checkerboard(int p_size) {

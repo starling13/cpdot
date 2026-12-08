@@ -113,6 +113,14 @@ public:
     // for kinematic bodies).
     KinematicMoveResult move_kinematic(PhysicsBody* p_node, const Vector3& p_motion);
 
+    // Apply a central force to a dynamic body (world-space). The force is
+    // integrated on the next fixed step (Godot: RigidBody::apply_force).
+    void apply_force(PhysicsBody* p_node, const Vector3& p_force);
+    // Apply a torque to a dynamic body (world-space). (Godot: RigidBody::apply_torque)
+    void apply_torque(PhysicsBody* p_node, const Vector3& p_torque);
+    // Linear velocity of a dynamic body (world-space). (Godot: RigidBody::get_velocity)
+    Vector3 get_linear_velocity(const PhysicsBody* p_node) const;
+
 private:
     PhysicsServer();
 

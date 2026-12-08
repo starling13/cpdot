@@ -48,6 +48,7 @@ set(LIB_SOURCES
     src/physics/physics_body.cpp
     src/physics/static_body.cpp
     src/physics/kinematic_body.cpp
+    src/physics/vehicle_body.cpp
     src/scene/light.cpp
     src/scene/image.cpp
     src/scene/texture.cpp
@@ -68,17 +69,34 @@ target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPE
 add_library(godotpp SHARED ${LIB_SOURCES})
 target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES})
 
-# Demo application (interactive 3D scene; needs SDL2 + OpenGL at link time)
-add_executable(godotpp_demo demo/main.cpp)
-target_link_libraries(godotpp_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+# Demo applications - a progression from simplest to most complex. Each needs
+# SDL2 + OpenGL at link time.
 
-# First-person navigation demo (KinematicBody player + attached camera).
-add_executable(fps_demo demo/fps/fps_demo.cpp)
-target_link_libraries(fps_demo godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+# 01: minimal - initialize the engine, close the window.
+add_executable(demo_01_minimal demo/01_minimal.cpp)
+target_link_libraries(demo_01_minimal godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
-# Minimal example of the new Engine API (app only builds a scene + runs it).
-add_executable(engine_minimal demo/engine_minimal.cpp)
-target_link_libraries(engine_minimal godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+# 02: minimal scene - a static scene (plane, ball, spotlight), no physics/input.
+add_executable(demo_02_minimal_scene demo/02_minimal_scene.cpp)
+target_link_libraries(demo_02_minimal_scene godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
+# 03: physics - a floor with dynamic boxes and balls (previously godotpp_demo,
+# migrated to the Engine API).
+add_executable(demo_03_physics demo/03_physics.cpp)
+target_link_libraries(demo_03_physics godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
+# 04: first-person navigation (KinematicBody player + attached camera).
+add_executable(demo_04_fps demo/04_fps.cpp)
+target_link_libraries(demo_04_fps godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
+# 05: flight simulator - FPV, mouse look, a KinematicBody with adjustable speed.
+add_executable(demo_05_flight_sim demo/05_flight_sim.cpp)
+target_link_libraries(demo_05_flight_sim godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
+# 06: GTA-style game - top-down camera, box buildings, roads, a VehicleBody
+# with wheels.
+add_executable(demo_06_gta demo/06_gta.cpp)
+target_link_libraries(demo_06_gta godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
 
 # OBJ/MTL import demo: renders the biplane hull from test_data/i15.obj with its
 # imported material + SPAIN1.png texture (path overridable via argv[1]).
@@ -115,6 +133,11 @@ add_test(NAME TestRenderer COMMAND test_renderer)
 add_executable(test_physics tests/test_physics.cpp)
 target_link_libraries(test_physics godotpp_static ${BULLET_LIBRARIES})
 add_test(NAME TestPhysics COMMAND test_physics)
+
+# VehicleBody (raycast-vehicle) simulation over the PhysicsServer.
+add_executable(test_vehicle_body tests/test_vehicle_body.cpp)
+target_link_libraries(test_vehicle_body godotpp_static ${BULLET_LIBRARIES})
+add_test(NAME TestVehicleBody COMMAND test_vehicle_body)
 
 add_executable(test_light tests/test_light.cpp)
 target_link_libraries(test_light godotpp_static)

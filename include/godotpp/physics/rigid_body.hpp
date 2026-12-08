@@ -2,6 +2,7 @@
 #define GODOTPP_RIGID_BODY_HPP
 
 #include "godotpp/physics/physics_body.hpp"
+#include "godotpp/physics/physics_server.hpp"
 
 namespace godot {
 
@@ -40,6 +41,11 @@ public:
     float get_linear_damping() const { return linear_damping; }
     void set_angular_damping(float p_damping) { angular_damping = p_damping; }
     float get_angular_damping() const { return angular_damping; }
+
+    // Linear velocity (world-space). (Godot: RigidBody::get_velocity)
+    Vector3 get_velocity() const {
+        return PhysicsServer::get_singleton()->get_linear_velocity(this);
+    }
 
 protected:
     float mass{1.0f};

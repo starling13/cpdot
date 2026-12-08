@@ -583,6 +583,45 @@ KinematicMoveResult PhysicsServer::move_kinematic(PhysicsBody* p_node, const Vec
     return result;
 }
 
+void PhysicsServer::apply_force(PhysicsBody* p_node, const Vector3& p_force) {
+    if (!world || !p_node || !p_node->is_dynamic()) {
+        return;
+    }
+    for (auto& s : bodies) {
+        if (s.node == p_node && s.body) {
+            s.body->applyCentralForce(btVector3(p_force.x, p_force.y, p_force.z));
+            break;
+        }
+    }
+}
+
+void PhysicsServer::apply_torque(PhysicsBody* p_node, const Vector3& p_torque) {
+    if (!world || !p_node || !p_node->is_dynamic()) {
+        return;
+    }
+    for (auto& s : bodies) {
+        if (s.node == p_node && s.body) {
+            s.body->applyTorque(btVector3(p_torque.x, p_torque.y, p_torque.z));
+            break;
+        }
+    }
+}
+
+Vector3 PhysicsServer::get_linear_velocity(const PhysicsBody* p_node) const {
+    Vector3 v{Vector3::ZERO};
+    if (!world || !p_node) {
+        return v;
+    }
+    for (const auto& s : bodies) {
+        if (s.node == p_node && s.body) {
+            const btVector3& lv = s.body->getLinearVelocity();
+            v = Vector3(lv.getX(), lv.getY(), lv.getZ());
+            break;
+        }
+    }
+    return v;
+}
+
 void PhysicsServer::shutdown() {
     for (auto& s : bodies) {
         free_body(s, world); // removeRigidBody + delete; the body must leave the

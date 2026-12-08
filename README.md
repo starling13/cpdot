@@ -116,7 +116,11 @@ Layers:
 - **Physics** — `RigidBody` (dynamic), `StaticBody`, `KinematicBody` with
   `move_and_slide` / `is_on_floor` / `is_on_wall` / `is_on_ceiling` contact
   queries; `CollisionShape` child nodes with per-shape local transforms;
-  world-space raycasts.
+  world-space raycasts. `VehicleBody` (a `RigidBody` with wheels) implements a
+  raycast-vehicle: per-wheel downward raycasts drive a spring + damper
+  suspension, and the body applies engine force, braking and a steering yaw
+  torque (Godot 3.6 `VehicleBody3D` surface: `brake` / `engine_force` /
+  `steering` / `weight` + per-wheel management).
 - **LOD** — discrete level-of-detail by camera distance using cumulative
   `lod_range` bands and a hysteresis term (Godot 3.6 behavior).
 - **Engine** — application loop with selectable thread model, fixed-step
@@ -125,22 +129,28 @@ Layers:
 
 ## Demos
 
-| Target             | What it shows                                                                 |
-|--------------------|-------------------------------------------------------------------------------|
-| `godotpp_demo`     | Orbit-camera scene: floor, dynamic boxes, spin group, parametric meshes, LOD, hero sphere, three lights. |
-| `fps_demo`         | First-person navigation: `KinematicBody` capsule player, attached camera, mouse look + WASD, walled textured room, dynamic objects. |
-| `engine_minimal`   | Minimal `Engine` API: build a scene, hand it to the `Engine`, run it. Demonstrates input routed into the scene. |
-| `obj_demo`         | OBJ/MTL import: renders the i15 biplane hull from `test_data/i15.obj` with its imported MTL material + SPAIN1.png texture (path overridable via argv[1]). |
+| Target                  | What it shows                                                                 |
+|-------------------------|-------------------------------------------------------------------------------|
+| `demo_01_minimal`       | Minimal: initialize the `Engine`, run it, close the window. No scene. |
+| `demo_02_minimal_scene` | Minimal scene: a `PlaneMesh` floor, a `SphereMesh` ball and a `Spotlight` (plus a `DirectionalLight`), no physics or input. |
+| `demo_03_physics`       | Physics: orbit-camera scene with a floor, dynamic boxes, a spin group, parametric meshes, LOD, hero sphere, three lights. |
+| `demo_04_fps`           | First-person navigation: `KinematicBody` capsule player, attached camera, mouse look + WASD, walled textured room, dynamic objects. |
+| `demo_05_flight_sim`    | Flight simulator: FPV camera, mouse look, a `KinematicBody` with adjustable speed (throttle + strafe) over a city of boxes. |
+| `demo_06_gta`           | GTA-style: top-down perspective camera, box buildings, roads, and a `VehicleBody` car with four wheels (engine force, braking, steering). |
+| `obj_demo`              | OBJ/MTL import: renders the i15 biplane hull from `test_data/i15.obj` with its imported MTL material + SPAIN1.png texture (path overridable via argv[1]). |
 
 ## Build & Run
 
 ```sh
 cmake -S . -B build && cmake --build build -j
-cd build && ctest --output-on-failure     # 12 suites
+cd build && ctest --output-on-failure     # 13 suites
 
-DISPLAY=:0 ./build/godotpp_demo           # orbit-camera scene
-DISPLAY=:0 ./build/fps_demo               # first-person navigation
-DISPLAY=:0 ./build/engine_minimal         # minimal Engine API
+DISPLAY=:0 ./build/demo_01_minimal        # minimal (engine init, close window)
+DISPLAY=:0 ./build/demo_02_minimal_scene  # minimal scene (plane, ball, spotlight)
+DISPLAY=:0 ./build/demo_03_physics        # physics (boxes + balls)
+DISPLAY=:0 ./build/demo_04_fps            # first-person navigation
+DISPLAY=:0 ./build/demo_05_flight_sim     # flight simulator (FPV)
+DISPLAY=:0 ./build/demo_06_gta            # GTA-style (VehicleBody car)
 DISPLAY=:0 ./build/obj_demo [model.obj]   # OBJ import (default: test_data/i15.obj)
 ```
 
@@ -151,15 +161,16 @@ use relative includes).
 
 ## Testing
 
-Twelve CTest suites, all green as of the current stage:
+Thirteen CTest suites, all green as of the current stage:
 
 `TestNode`, `TestSpatial`, `TestMath`, `TestMesh`, `TestCamera`,
-`TestRenderer`, `TestPhysics`, `TestLight`, `TestTexture`, `TestEngine`,
-`TestArrayMesh`, `TestObjLoader`.
+`TestRenderer`, `TestPhysics`, `TestVehicleBody`, `TestLight`,
+`TestTexture`, `TestEngine`, `TestArrayMesh`, `TestObjLoader`.
 
 They cover the math-core conventions (YXZ Euler, column Basis ctor, `look_at`),
-the physics hierarchy and contact probes, light-to-`LightInfo` conversion,
-image/texture wrapping, the Engine frame semantics (fixed-step
+the physics hierarchy and contact probes, the `VehicleBody` raycast-vehicle
+simulation (suspension, engine force, braking, steering), light-to-`LightInfo`
+conversion, image/texture wrapping, the Engine frame semantics (fixed-step
 `_physics_process`, end-of-frame `queue_free`, SceneTree singleton -> active
 engine tree), the ArrayMesh surface API, and OBJ/MTL import against the i15
 biplane hull in `test_data/` (exact vertex/index/AABB counts, MTL->Material
