@@ -113,7 +113,10 @@ void GLRenderer::shutdown() {
     if (!initialized && program == 0) return;
 
     for (auto& entry : mesh_cache) {
-        release_buffer(entry.second);
+        for (GPUBuffer& buffer : entry.second.surfaces) {
+            release_buffer(buffer);
+        }
+        entry.second = MeshCache();
     }
     mesh_cache.clear();
 
@@ -239,8 +242,17 @@ void GLRenderer::apply_light_uniforms() {
     lights_applied = true;
 }
 
+// The image behind a texture (null when the texture is not an ImageTexture or
+// wraps an empty image).
+static const Image* texture_image(const Texture* p_texture) {
+    if (!p_texture) return nullptr;
+    const ImageTexture* img_tex = dynamic_cast<const ImageTexture*>(p_texture);
+    if (!img_tex || img_tex->get_image().is_null()) return nullptr;
+    return img_tex->get_image().get_ptr();
+}
+
 void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                           const Material* p_material) {
+                           const Material* p_fallback_material, const Texture* p_fallback_texture) {
     if (!initialized || !p_mesh) return;
 
     // The program must be bound before any glUniform call: on the first frame
@@ -257,92 +269,127 @@ void GLRenderer::draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transf
         lights_applied = true;
     }
 
-    GPUBuffer& buffer = mesh_cache[p_mesh];
-    ensure_uploaded(p_mesh, buffer);
-    if (buffer.index_count == 0) return; // empty mesh
-
-    bind_buffer(buffer);
+    MeshCache& cache = mesh_cache[p_mesh];
+    ensure_uploaded(p_mesh, cache);
+    const int surface_count = p_mesh->get_surface_count();
+    if (surface_count == 0 || cache.surfaces.empty()) return; // empty mesh
 
     float model_data[16];
     Matrix::from_transform(p_world_transform).fill_gl_column_major(model_data);
     float vp_data[16];
     view_projection.fill_gl_column_major(vp_data);
-
-    // Material parameters (fall back to the Material defaults when null).
-    const Color albedo = p_material ? p_material->get_albedo() : Color(1.0f, 1.0f, 1.0f, 1.0f);
-    const float metallic = p_material ? p_material->get_metallic() : 0.0f;
-    const float roughness = p_material ? p_material->get_roughness() : 1.0f;
-    const float specular = p_material ? p_material->get_metallic_specular() : 0.5f;
-    const Color emissive = p_material ? p_material->get_emissive() : Color(0.0f, 0.0f, 0.0f, 1.0f);
-    const bool vertex_lighting = p_material ? p_material->get_flag(Material::FLAG_USE_VERTEX_LIGHTING) : false;
-
     glUniformMatrix4fv(loc_model, 1, GL_FALSE, model_data);
     glUniformMatrix4fv(loc_view_proj, 1, GL_FALSE, vp_data);
-    glUniform4f(loc_color, albedo.r, albedo.g, albedo.b, albedo.a);
-    glUniform1f(loc_metallic, metallic);
-    glUniform1f(loc_roughness, roughness);
-    glUniform1f(loc_specular, specular);
-    glUniform3f(loc_emissive, emissive.r, emissive.g, emissive.b);
-    glUniform3f(loc_view_pos, view_position.x, view_position.y, view_position.z);
-    glUniform1f(loc_vertex_lighting, vertex_lighting ? 1.0f : 0.0f);
-    glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
+
+    // Draw every surface. A surface with its own material (ArrayMesh) uses it -
+    // including that material's albedo texture; otherwise the instance-level
+    // fallbacks apply. This is what lets imported multi-material meshes render
+    // each part with its own look while single-surface meshes keep working
+    // through the MeshInstance slots alone.
+    for (int i = 0; i < surface_count && i < static_cast<int>(cache.surfaces.size()); ++i) {
+        const GPUBuffer& buffer = cache.surfaces[i];
+        if (buffer.index_count == 0) continue;
+
+        Ref<Material> surface_material = p_mesh->surface_get_material(i);
+        const Material* material = !surface_material.is_null() ? surface_material.get_ptr()
+                                                              : p_fallback_material;
+
+        const Image* image = nullptr;
+        if (material) {
+            image = texture_image(material->get_albedo_texture().get_ptr());
+        }
+        if (!image) {
+            image = texture_image(p_fallback_texture);
+        }
+        bind_texture(image); // null binds the 1x1 white texture
+
+        bind_buffer(buffer);
+
+        // Material parameters (fall back to the Material defaults when null).
+        const Color albedo = material ? material->get_albedo() : Color(1.0f, 1.0f, 1.0f, 1.0f);
+        const float metallic = material ? material->get_metallic() : 0.0f;
+        const float roughness = material ? material->get_roughness() : 1.0f;
+        const float specular = material ? material->get_metallic_specular() : 0.5f;
+        const Color emissive = material ? material->get_emissive() : Color(0.0f, 0.0f, 0.0f, 1.0f);
+        const bool vertex_lighting = material ? material->get_flag(Material::FLAG_USE_VERTEX_LIGHTING) : false;
+
+        glUniform4f(loc_color, albedo.r, albedo.g, albedo.b, albedo.a);
+        glUniform1f(loc_metallic, metallic);
+        glUniform1f(loc_roughness, roughness);
+        glUniform1f(loc_specular, specular);
+        glUniform3f(loc_emissive, emissive.r, emissive.g, emissive.b);
+        glUniform3f(loc_view_pos, view_position.x, view_position.y, view_position.z);
+        glUniform1f(loc_vertex_lighting, vertex_lighting ? 1.0f : 0.0f);
+        glDrawElements(GL_TRIANGLES, buffer.index_count, GL_UNSIGNED_INT, nullptr);
+    }
 }
 
-void GLRenderer::ensure_uploaded(const Mesh* p_mesh, GPUBuffer& p_buffer) {
-    if (p_buffer.vbo && p_buffer.mesh_version == p_mesh->get_version()) {
+void GLRenderer::ensure_uploaded(const Mesh* p_mesh, MeshCache& p_cache) {
+    const int surface_count = p_mesh->get_surface_count();
+    if (p_cache.surface_count == surface_count && p_cache.mesh_version == p_mesh->get_version()) {
         return; // still current
     }
-    release_buffer(p_buffer);
 
-    const std::vector<Vector3>& vertices = p_mesh->get_vertices();
-    const std::vector<Vector3>& normals = p_mesh->get_normals();
-    const std::vector<Vector2>& uvs = p_mesh->get_uvs();
-    const std::vector<int>& indices = p_mesh->get_indices();
-    if (vertices.empty() || indices.empty()) {
-        return;
+    for (GPUBuffer& buffer : p_cache.surfaces) {
+        release_buffer(buffer);
     }
+    p_cache = MeshCache();
+    p_cache.surface_count = surface_count;
+    p_cache.mesh_version = p_mesh->get_version();
+    p_cache.surfaces.resize(surface_count);
 
-    // Interleave position + normal + uv: 8 floats per vertex
-    std::vector<float> data(vertices.size() * 8);
-    for (size_t i = 0; i < vertices.size(); ++i) {
-        const Vector3& v = vertices[i];
-        const Vector3& n = i < normals.size() ? normals[i] : Vector3(0, 1, 0);
-        const Vector2& uv = i < uvs.size() ? uvs[i] : Vector2(0.5f, 0.5f);
-        data[i * 8 + 0] = v.x;
-        data[i * 8 + 1] = v.y;
-        data[i * 8 + 2] = v.z;
-        data[i * 8 + 3] = n.x;
-        data[i * 8 + 4] = n.y;
-        data[i * 8 + 5] = n.z;
-        data[i * 8 + 6] = uv.x;
-        data[i * 8 + 7] = uv.y;
-    }
+    for (int i = 0; i < surface_count; ++i) {
+        GPUBuffer& buffer = p_cache.surfaces[i];
 
-    glGenBuffers(1, &p_buffer.vbo);
-    glBindBuffer(GL_ARRAY_BUFFER, p_buffer.vbo);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data.size() * sizeof(float)), data.data(), GL_STATIC_DRAW);
+        const std::vector<Vector3>& vertices = p_mesh->get_surface_vertices(i);
+        const std::vector<Vector3>& normals = p_mesh->get_surface_normals(i);
+        const std::vector<Vector2>& uvs = p_mesh->get_surface_uvs(i);
+        const std::vector<int>& indices = p_mesh->get_surface_indices(i);
+        if (vertices.empty() || indices.empty()) {
+            continue; // empty surface: no buffers, skipped at draw time
+        }
 
-    glGenBuffers(1, &p_buffer.ibo);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, p_buffer.ibo);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(indices.size() * sizeof(int)), indices.data(), GL_STATIC_DRAW);
+        // Interleave position + normal + uv: 8 floats per vertex
+        std::vector<float> data(vertices.size() * 8);
+        for (size_t v = 0; v < vertices.size(); ++v) {
+            const Vector3& pos = vertices[v];
+            const Vector3& nrm = v < normals.size() ? normals[v] : Vector3(0, 1, 0);
+            const Vector2& uv = v < uvs.size() ? uvs[v] : Vector2(0.5f, 0.5f);
+            data[v * 8 + 0] = pos.x;
+            data[v * 8 + 1] = pos.y;
+            data[v * 8 + 2] = pos.z;
+            data[v * 8 + 3] = nrm.x;
+            data[v * 8 + 4] = nrm.y;
+            data[v * 8 + 5] = nrm.z;
+            data[v * 8 + 6] = uv.x;
+            data[v * 8 + 7] = uv.y;
+        }
 
-    if (uses_vao()) {
-        // Capture buffers + attrib setup into a VAO so per-draw cost is one bind.
-        // In 3.x the enabled-attribute state belongs to the VAO, so enable inside it.
-        glGenVertexArrays(1, &p_buffer.vao);
-        glBindVertexArray(p_buffer.vao);
-        glEnableVertexAttribArray(0);
-        glEnableVertexAttribArray(1);
-        glEnableVertexAttribArray(2);
-        set_attrib_pointers();
-        glBindVertexArray(0);
+        glGenBuffers(1, &buffer.vbo);
+        glBindBuffer(GL_ARRAY_BUFFER, buffer.vbo);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data.size() * sizeof(float)), data.data(), GL_STATIC_DRAW);
+
+        glGenBuffers(1, &buffer.ibo);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffer.ibo);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(indices.size() * sizeof(int)), indices.data(), GL_STATIC_DRAW);
+
+        if (uses_vao()) {
+            // Capture buffers + attrib setup into a VAO so per-draw cost is one bind.
+            // In 3.x the enabled-attribute state belongs to the VAO, so enable inside it.
+            glGenVertexArrays(1, &buffer.vao);
+            glBindVertexArray(buffer.vao);
+            glEnableVertexAttribArray(0);
+            glEnableVertexAttribArray(1);
+            glEnableVertexAttribArray(2);
+            set_attrib_pointers();
+            glBindVertexArray(0);
+        }
+
+        buffer.index_count = static_cast<int>(indices.size());
     }
 
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-
-    p_buffer.index_count = static_cast<int>(indices.size());
-    p_buffer.mesh_version = p_mesh->get_version();
 }
 
 void GLRenderer::release_buffer(GPUBuffer& p_buffer) {

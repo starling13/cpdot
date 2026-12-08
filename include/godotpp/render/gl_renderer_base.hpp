@@ -28,7 +28,8 @@ public:
     void set_lights(const std::vector<LightInfo>& p_lights) override;
     void bind_texture(const Image* p_image) override;
     void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                   const Material* p_material) override;
+                   const Material* p_fallback_material = nullptr,
+                   const Texture* p_fallback_texture = nullptr) override;
 
 protected:
     GLRenderer() = default;
@@ -40,14 +41,21 @@ protected:
     virtual bool uses_vao() const { return false; }             // GL >= 3.0
 
     struct GPUBuffer {
-        uint32_t mesh_version{0};
         GLuint vbo{0};     // interleaved position(3) + normal(3) + uv(2), floats
         GLuint ibo{0};
         GLuint vao{0};     // valid only when uses_vao()
         int index_count{0};
     };
 
-    void ensure_uploaded(const Mesh* p_mesh, GPUBuffer& p_buffer);
+    // One GPUBuffer per mesh surface; the whole set is invalidated together via
+    // Mesh::get_version().
+    struct MeshCache {
+        uint32_t mesh_version{0};
+        int surface_count{-1};
+        std::vector<GPUBuffer> surfaces;
+    };
+
+    void ensure_uploaded(const Mesh* p_mesh, MeshCache& p_cache);
 
     // Called once per draw before glDrawElements (GL2: bind buffers + attribs; GL3: bind VAO)
     virtual void bind_buffer(const GPUBuffer& p_buffer) = 0;
@@ -105,7 +113,7 @@ private:
     Vector3 view_position;
     bool initialized{false};
 
-    std::unordered_map<const Mesh*, GPUBuffer> mesh_cache;
+    std::unordered_map<const Mesh*, MeshCache> mesh_cache;
 };
 
 } // namespace godot

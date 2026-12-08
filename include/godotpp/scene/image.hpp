@@ -2,6 +2,7 @@
 #define GODOTPP_IMAGE_HPP
 
 #include "godotpp/scene/resource.hpp"
+#include "godotpp/core/error.hpp"
 #include "godotpp/core/color.hpp"
 #include "godotpp/core/math.hpp"
 
@@ -12,15 +13,21 @@ namespace godot {
 
 // Image - native image datatype (Godot 3.x: core/image.h). Stores RGBA pixel
 // data on the CPU. A Texture (specifically an ImageTexture) wraps an Image and
-// uploads it to the GPU. This port stores raw RGBA bytes (no compressed formats
-// or file codecs - the machine is offline, and the demo generates textures
-// programmatically).
+// uploads it to the GPU. This port stores raw RGBA bytes; file loading is
+// limited to PNG via load_png() (libpng), which mirrors Godot's own
+// Image::load_png(). Pixels are kept as-is - this engine has no color
+// management, so no sRGB-to-linear conversion is applied.
 class Image : public Resource {
 public:
     Image() = default;
     virtual ~Image() override = default;
 
     String get_class_name() const override { return "Image"; }
+
+    // Load a PNG file (Godot's Image::load_png). Decodes every PNG color type
+    // and bit depth to 8-bit RGBA. Returns OK on success, ERR_FILE_NOT_FOUND
+    // when the file cannot be opened, or ERR_INVALID_DATA for corrupt data.
+    Error load_png(const String& p_path);
 
     // Create/resize the image to p_width x p_height (clears existing data).
     void create(int p_width, int p_height);

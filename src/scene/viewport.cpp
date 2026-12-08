@@ -114,22 +114,13 @@ void Viewport::render_frame() {
         renderer->set_view_position(camera->get_global_position());
 
         for (auto& instance : instances) {
-            Ref<Material> material = instance->get_surface_material();
-
-            // Bind the instance's texture (if any) before drawing it; untextured
-            // instances bind the default white texture.
-            Ref<Texture> tex = instance->get_texture();
-            const ImageTexture* img_tex = tex.get_ptr() ?
-                dynamic_cast<const ImageTexture*>(tex.get_ptr()) : nullptr;
-            if (img_tex && !img_tex->get_image().is_null()) {
-                renderer->bind_texture(img_tex->get_image().get_ptr());
-            } else {
-                renderer->bind_texture(nullptr);
-            }
-
+            // The instance's material/texture are the fallbacks: surfaces that
+            // carry their own (ArrayMesh, e.g. from an OBJ import) use those
+            // instead - the renderer resolves this per surface.
             renderer->draw_mesh(instance->get_mesh().get_ptr(),
                                 instance->get_global_transform(),
-                                material.get_ptr());
+                                instance->get_surface_material().get_ptr(),
+                                instance->get_texture().get_ptr());
         }
     }
 }

@@ -8,6 +8,7 @@
 #include "godotpp/scene/light.hpp"
 #include "godotpp/scene/mesh.hpp"
 #include "godotpp/scene/material.hpp"
+#include "godotpp/scene/texture.hpp"
 #include <memory>
 #include <utility>
 #include <vector>
@@ -59,11 +60,14 @@ public:
     // default (white) texture, which makes the albedo multiply a no-op.
     virtual void bind_texture(const Image* p_image) = 0;
 
-    // Draw one mesh in world space with the given material. The texture bound by
-    // the most recent bind_texture() is always sampled and multiplied into the
-    // albedo. A null material uses default shading values.
+    // Draw one mesh in world space. Every surface of the mesh is drawn: a
+    // surface with its own material (ArrayMesh::surface_set_material) uses it -
+    // including that material's albedo texture - while surfaces without one fall
+    // back to p_fallback_material / p_fallback_texture (the MeshInstance's
+    // slots). Null fallbacks use default shading and the white texture.
     virtual void draw_mesh(const Mesh* p_mesh, const Transform3D& p_world_transform,
-                           const Material* p_material) = 0;
+                           const Material* p_fallback_material = nullptr,
+                           const Texture* p_fallback_texture = nullptr) = 0;
 };
 
 } // namespace godot

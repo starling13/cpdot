@@ -1,6 +1,11 @@
 #include "godotpp/scene/image.hpp"
 
+#include <png.h>
+
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <vector>
 
 namespace godot {
 
@@ -101,6 +106,37 @@ void Image::flip_y() {
         }
     }
     _bump_version();
+}
+
+Error Image::load_png(const String& p_path) {
+    // Distinguish "missing file" from corrupt data up front: the libpng
+    // simplified API reports both as a plain failure.
+    FILE* probe = std::fopen(p_path.utf8(), "rb");
+    if (!probe) {
+        return ERR_FILE_NOT_FOUND;
+    }
+    std::fclose(probe);
+
+    // libpng's simplified API decodes every PNG color type and bit depth to a
+    // single 8-bit RGBA buffer in one call (interlaced images included).
+    png_image image;
+    std::memset(&image, 0, sizeof(image));
+    image.version = PNG_IMAGE_VERSION;
+
+    if (!png_image_begin_read_from_file(&image, p_path.utf8())) {
+        return ERR_INVALID_DATA;
+    }
+
+    std::vector<uint8_t> pixels(static_cast<size_t>(image.width) * image.height * 4);
+    // Row stride 0 = the default (width * 4 for RGBA).
+    if (!png_image_finish_read(&image, nullptr, pixels.data(), 0, nullptr)) {
+        return ERR_INVALID_DATA;
+    }
+
+    create(image.width, image.height);
+    data = std::move(pixels);
+    _bump_version();
+    return OK;
 }
 
 } // namespace godot

@@ -25,12 +25,15 @@ those docs instead of web lookups; see `QWEN.md`).
 Object                      refcount machinery, class name, instance id
   RefCounted                reference-counted base
     Resource                named resource
-      Mesh                  vertex/normal/index arrays + version counter
+      Mesh                  vertex/normal/index arrays + version counter,
+                            per-surface materials, get_aabb()
         BoxMesh / SphereMesh / PlaneMesh
         CapsuleMesh / CylinderMesh / TorusMesh
-      Material              albedo + PBR factors (metallic/roughness/
-                            specular/emissive) + Flags
-      Image                 CPU RGBA (programmatic pixel access)
+        ArrayMesh           surfaces built from attribute arrays
+                            (add_surface_from_arrays)
+      Material              albedo (+albedo_texture) + PBR factors
+                            (metallic/roughness/specular/emissive) + Flags
+      Image                 CPU RGBA (programmatic pixel access, load_png)
       Texture               wraps a Ref<Image>
         ImageTexture        create() / set_data()
       Shape                 collision shapes (shareable resources)
@@ -63,8 +66,12 @@ Engine                      owns window/renderer/scene tree/physics server,
 ```
 
 `Ref<T>` is the smart reference (Godot's `Ref`): `get_ptr()`, `operator->/*`,
-`is_null()`. `math.hpp` provides `Vector2/3`, `Color`, `Basis`, `Transform3D`
-and a column-major 4x4 `Matrix` with `perspective()` / `ortho()`.
+`is_null()`. `math.hpp` provides `Vector2/3`, `Color`, `Basis`, `Transform3D`,
+an axis-aligned `AABB` and a column-major 4x4 `Matrix` with
+`perspective()` / `ortho()`.
+
+`ObjLoader` (io/obj_loader) is a static utility, not an Object: it imports
+Wavefront `.obj`/`.mtl` files into an `ArrayMesh` at runtime.
 
 Layers:
 
@@ -95,8 +102,17 @@ Layers:
   Lights: `DirectionalLight`, `OmniLight`, `Spotlight` (up to 8 per frame).
   Shading is per-light Lambertian diffuse + Blinn-Phong specular + emissive;
   a `FLAG_USE_VERTEX_LIGHTING` path computes lighting in the vertex shader.
-- **Texturing** — programmatic `Image` (RGBA pixel access) -> `Texture` /
-  `ImageTexture`, uploaded to GL on demand and cached by (image, version).
+- **Texturing** — programmatic `Image` (RGBA pixel access) or PNG files via
+  `Image::load_png()` (libpng) -> `Texture` / `ImageTexture`, uploaded to GL on
+  demand and cached by (image, version). Materials carry an optional
+  `albedo_texture` that the renderer samples per surface.
+- **OBJ/MTL import** — `ObjLoader::load(path)` imports Wavefront `.obj` +
+  `.mtl` into an `ArrayMesh`: all face-corner forms (`i`, `i/j`, `i//k`,
+  `i/j/k`), negative indices, polygon fan triangulation, per-corner vertex
+  deduplication, smooth normals computed from geometry when `vn` is absent.
+  Surfaces split at every `usemtl` switch; MTL maps Kd->albedo, Ks/Ns/d ->
+  PBR factors, map_Kd -> albedo texture (PNG). See `demo/obj_demo.cpp`
+  (renders the i15 biplane hull from `test_data/`).
 - **Physics** — `RigidBody` (dynamic), `StaticBody`, `KinematicBody` with
   `move_and_slide` / `is_on_floor` / `is_on_wall` / `is_on_ceiling` contact
   queries; `CollisionShape` child nodes with per-shape local transforms;
@@ -114,52 +130,57 @@ Layers:
 | `godotpp_demo`     | Orbit-camera scene: floor, dynamic boxes, spin group, parametric meshes, LOD, hero sphere, three lights. |
 | `fps_demo`         | First-person navigation: `KinematicBody` capsule player, attached camera, mouse look + WASD, walled textured room, dynamic objects. |
 | `engine_minimal`   | Minimal `Engine` API: build a scene, hand it to the `Engine`, run it. Demonstrates input routed into the scene. |
+| `obj_demo`         | OBJ/MTL import: renders the i15 biplane hull from `test_data/i15.obj` with its imported MTL material + SPAIN1.png texture (path overridable via argv[1]). |
 
 ## Build & Run
 
 ```sh
 cmake -S . -B build && cmake --build build -j
-cd build && ctest --output-on-failure     # 10 suites
+cd build && ctest --output-on-failure     # 12 suites
 
 DISPLAY=:0 ./build/godotpp_demo           # orbit-camera scene
 DISPLAY=:0 ./build/fps_demo               # first-person navigation
 DISPLAY=:0 ./build/engine_minimal         # minimal Engine API
+DISPLAY=:0 ./build/obj_demo [model.obj]   # OBJ import (default: test_data/i15.obj)
 ```
 
-Dependencies: C++11, SDL2, OpenGL, and `libbullet-dev` (linked manually —
-`-lBulletDynamics -lBulletCollision -lLinearMath`, with `/usr/include/bullet`
-added to the include path because Bullet's own headers use relative includes).
+Dependencies: C++11, SDL2, OpenGL, `libpng` and `libbullet-dev` (Bullet linked
+manually — `-lBulletDynamics -lBulletCollision -lLinearMath`, with
+`/usr/include/bullet` added to the include path because Bullet's own headers
+use relative includes).
 
 ## Testing
 
-Ten CTest suites, all green as of the current stage:
+Twelve CTest suites, all green as of the current stage:
 
 `TestNode`, `TestSpatial`, `TestMath`, `TestMesh`, `TestCamera`,
-`TestRenderer`, `TestPhysics`, `TestLight`, `TestTexture`, `TestEngine`.
+`TestRenderer`, `TestPhysics`, `TestLight`, `TestTexture`, `TestEngine`,
+`TestArrayMesh`, `TestObjLoader`.
 
 They cover the math-core conventions (YXZ Euler, column Basis ctor, `look_at`),
 the physics hierarchy and contact probes, light-to-`LightInfo` conversion,
-image/texture wrapping, and the Engine frame semantics (fixed-step
+image/texture wrapping, the Engine frame semantics (fixed-step
 `_physics_process`, end-of-frame `queue_free`, SceneTree singleton -> active
-engine tree).
+engine tree), the ArrayMesh surface API, and OBJ/MTL import against the i15
+biplane hull in `test_data/` (exact vertex/index/AABB counts, MTL->Material
+mapping, PNG decode) plus synthetic error paths.
 
 ## Status
 
-**Stage 04 (2026-12-02).** The full core is in place and green: class
-hierarchy, replaceable renderer, window layer, parametric meshes, LOD,
-Bullet-backed physics, lighting, texturing, PBR materials, per-vertex
-lighting, the `Engine` abstraction, and three demos. See `docs/STAGE_04.txt`
-for the detailed stage report (and `STAGE_01.txt`–`STAGE_03.txt` for the
-history).
+**Stage 05 (2026-12-07).** Stage 04 is unchanged and green; this stage adds
+the `ArrayMesh` class (Godot 3.6 API), the Wavefront OBJ/MTL importer, PNG
+loading (`Image::load_png` via libpng), per-surface materials/textures in the
+renderer, and an `AABB` type. See `docs/STAGE_05.txt` for the detailed stage
+report (and `STAGE_01.txt`–`STAGE_04.txt` for the history).
 
-**Not yet (candidates for Stage 05):**
+**Not yet (candidates for Stage 06):**
 
 - Physics joints/constraints and shape-shape queries (raycast is present;
   sphere/box shape queries not yet).
 - Animation, skeletal mesh, scene serialization.
 - Shadow maps (lights carry `shadow_*` properties but the renderer ignores
   them).
-- Texture file codecs (only programmatic `Image` creation; machine is offline).
+- Non-PNG texture codecs (JPEG/TGA/etc.; PNG covers the current test data).
 - The remaining `Material::Flags` (other than `FLAG_USE_VERTEX_LIGHTING`) are
   stored but not wired to the shader.
 
@@ -167,5 +188,5 @@ history).
 
 - Godot 3.6 docs (offline): `~/tmp/godot-3.6-docs` — class pages at
   `classes/class_<ClassName>.html`.
-- Stage reports: `docs/STAGE_01.txt` … `docs/STAGE_04.txt`.
+- Stage reports: `docs/STAGE_01.txt` … `docs/STAGE_05.txt`.
 - `QWEN.md` — project reference notes.

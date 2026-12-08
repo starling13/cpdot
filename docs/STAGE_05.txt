@@ -1,0 +1,132 @@
+GodotPP — Stage 05 status (2026-12-07)
+=======================================
+
+SUMMARY
+-------
+Everything from Stage 04 is unchanged and still green: the Godot-faithful class
+hierarchy, the replaceable SDL2+OpenGL renderer (GL3/GL2 backends), the window
+layer, the parametric meshes, LOD, the Bullet-backed physics layer, lighting,
+texturing, PBR materials, per-vertex lighting and the Engine abstraction.
+Stage 05 adds imported-mesh support:
+
+  1. ArrayMesh — Godot 3.6's array-based Mesh type (surfaces built from
+     attribute arrays, per-surface names/materials/primitive types).
+  2. OBJ/MTL importer — a runtime Wavefront .obj/.mtl loader that produces an
+     ArrayMesh with per-surface materials and textures.
+  3. PNG loading — Image::load_png() via libpng (Godot's Image has the same
+     method), so MTL map_Kd images decode into real textures.
+  4. Per-surface rendering — the renderer uploads one GPU buffer set per mesh
+     surface and resolves each surface's material + albedo texture, falling
+     back to the MeshInstance slots (existing single-material demos are
+     unaffected).
+  5. AABB — axis-aligned bounding box type in math.hpp (Godot 3.6 parity
+     subset), backing Mesh::get_aabb() and ArrayMesh::custom_aabb.
+
+Reference note: class names/property defaults are taken from the local Godot 3.6
+docs at ~/tmp/godot-3.6-docs (machine is offline). See QWEN.md. The OBJ format
+reference is https://en.wikipedia.org/wiki/Wavefront_.obj_file.
+
+ARRAYMESH — include/godotpp/scene/array_mesh.hpp, src/scene/array_mesh.cpp
+---------------------------------------------------------------------------
+Godot 3.6 API surface:
+- add_surface_from_arrays(primitive, arrays, compress_flags) -> Error. The
+  Godot `Array arrays` parameter becomes a typed SurfaceArrays struct with one
+  field per ArrayType (ARRAY_VERTEX..ARRAY_INDEX, ARRAY_MAX = 9, same values).
+  Validation mirrors the docs: vertex array mandatory; auxiliary arrays must
+  match its length or be empty; grouped attributes (tangent/bone/weight) need
+  exactly 4 floats per vertex; no index may exceed the vertex count.
+- clear_surfaces(), surface_get_array_len / _index_len / _format / _name /
+  _primitive_type, surface_set_name, surface_find_by_name (-1 when absent),
+  surface_remove (shifts surfaces down).
+- Per-surface materials via Mesh::surface_get_material / surface_set_material
+  (new virtuals on the Mesh base; only ArrayMesh stores them in this port —
+  single-surface mesh types keep using the MeshInstance slots).
+- Blend shapes: name bookkeeping only (add_blend_shape, clear_blend_shapes,
+  get/set names) — no morph-deformation pipeline. blend_shape_mode property
+  defaults to BLEND_SHAPE_MODE_RELATIVE (1), as in Godot.
+- custom_aabb property (culling-only override; get_aabb() is not affected by
+  it, per the Godot docs). get_aabb() spans all surfaces.
+- Mesh base gains: ArrayFormat + ArrayCompress enums with Godot's exact values
+  (ARRAY_COMPRESS_DEFAULT = 2194432), PrimitiveType realigned to Godot's
+  values (POINTS=0 ... TRIANGLE_FAN=6; the old divergent values were unused in
+  code), per-surface geometry accessors whose defaults delegate to surface 0,
+  and virtual get_aabb().
+
+OBJ/MTL IMPORTER — include/godotpp/io/obj_loader.hpp, src/io/obj_loader.cpp
+---------------------------------------------------------------------------
+ObjLoader::load(path, r_mesh, options) -> Error. Godot does this conversion in
+its editor import pipeline; here it is a plain runtime loader.
+
+OBJ directives: v (optional w ignored), vn, vt (v defaults to 0), f with all
+corner forms i / i/j / i//k / i/j/k and negative (end-relative) indices,
+polygon faces fan-triangulated in file winding order, mtllib (multiple files),
+usemtl, o/g (recorded but not used to split surfaces — Godot-style splitting is
+per material), s (ignored). Each face corner expands into a unique vertex keyed
+by its (v, vt, vn) triple, so attributes can vary along shared edges.
+
+Normals: explicit vn values are used verbatim; corners without one get the
+area-weighted average of adjacent face normals; meshes with no vn data at all
+are smooth-shaded from geometry. UVs: when any corner carries a vt coordinate
+every vertex gets one (missing entries filled with 0.5); otherwise the surface
+has no TEX_UV bit and the renderer samples (0.5, 0.5).
+
+MTL directives: newmtl, Ka (stored nowhere — fixed ambient term), Kd -> albedo
+(white when absent), Ks -> metallic_specular = max component (Material default
+0.5 when absent), Ns -> roughness = 1 - clamp(Ns/256, 0, 1) (default 1.0 when
+absent), d / Tr -> albedo alpha, map_Kd -> albedo texture (option tokens like
+"-s 1 1" skipped). Unknown materials get a default white material; a missing
+.mtl or .png downgrades with a warning instead of failing the load.
+
+Error contract: ERR_FILE_NOT_FOUND for an unreadable .obj (a reused r_mesh is
+cleared first, so a failed load never leaves stale geometry), ERR_INVALID_DATA
+for malformed faces / out-of-range references. The produced mesh's resource
+name is the obj file base name.
+
+PNG — Image::load_png() in src/scene/image.cpp
+----------------------------------------------
+libpng 1.6 simplified API (png_image_begin_read_from_file + finish_read):
+decodes every PNG color type and bit depth, interlaced included, to 8-bit RGBA
+in one call. No sRGB->linear conversion — this engine has no color management,
+consistent with how all other colors are handled.
+
+RENDERER — src/render/gl_renderer_base.{hpp,cpp}, render/renderer.hpp
+---------------------------------------------------------------------
+- The per-mesh GPU cache is now a MeshCache: one interleaved VBO/IBO (plus VAO
+  on GL3) per surface, invalidated together via Mesh::get_version().
+- draw_mesh(mesh, transform, fallback_material, fallback_texture) draws every
+  surface. Per-surface resolution order: the surface's own material (and its
+  albedo texture) first, then the instance-level fallbacks, then defaults /
+  white texture. The Mesa iris VAO workaround (global buffer re-bind at draw
+  time) is preserved per surface.
+- Material gains albedo_texture (Godot's StandardMaterial3D property) — this is
+  where an imported map_Kd image lives and what the renderer samples.
+
+DEMO + TESTS
+------------
+- demo/obj_demo.cpp (target obj_demo): imports test_data/i15.obj (the i15
+  biplane hull, Blender export: 794 v / 678 vn / 912 vt, one material) and
+  renders it spinning over a checkerboard floor with sun + omni lights. The
+  MeshInstance carries NO material/texture — the imported surface's MTL
+  material + SPAIN1.png (1024x1024) drive its appearance. Path overridable via
+  argv[1].
+- tests/test_array_mesh.cpp: surface construction, format masks, validation
+  rejections, names/find/remove/clear, per-surface materials, blend-shape and
+  property defaults, multi-surface AABB.
+- tests/test_obj_loader.cpp: the biplane hull import checked against exact
+  ground truth (912 expanded vertices — every face corner is a unique triple;
+  2859 indices = 953 fan-triangulated triangles; AABB x[-2.4630,2.1811]
+  y[-0.5377,1.6415] z[-1.7294,1.7294]); MTL mapping (albedo white,
+  metallic_specular 0.191609, roughness 1 - 96.078431/256); SPAIN1.png decoded
+  to 1024x1024 with non-blank content; synthetic cases (no vn/vt -> computed
+  normals, negative indices, usemtl surface splitting) and error paths
+  (missing file, out-of-range index, malformed corner, reused-mesh clearing,
+  missing MTL downgrade).
+
+VERIFICATION
+------------
+- ctest: 12/12 suites green.
+- Visual (DISPLAY=:0, window captured + pixel-analyzed): the hull renders with
+  the red/yellow SPAIN1.png texture at screen center over the checkerboard
+  floor (~9k distinct colors in-frame), frames change continuously while it
+  spins (no Mesa iris VAO crash), and the existing godotpp_demo still renders
+  correctly through the new per-surface draw path.

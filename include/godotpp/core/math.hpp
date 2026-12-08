@@ -139,6 +139,9 @@ public:
         return Vector3(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
     }
     Vector3 abs() const { return Vector3(x < 0 ? -x : x, y < 0 ? -y : y, z < 0 ? -z : z); }
+    // Component-wise min/max with another vector (Godot's Vector3.min / .max)
+    Vector3 min(const Vector3& v) const { return Vector3(x < v.x ? x : v.x, y < v.y ? y : v.y, z < v.z ? z : v.z); }
+    Vector3 max(const Vector3& v) const { return Vector3(x > v.x ? x : v.x, y > v.y ? y : v.y, z > v.z ? z : v.z); }
     Vector3 floor() const { return Vector3(std::floor(x), std::floor(y), std::floor(z)); }
     Vector3 ceil() const { return Vector3(std::ceil(x), std::ceil(y), std::ceil(z)); }
     Vector3 round() const { return Vector3(std::round(x), std::round(y), std::round(z)); }
@@ -638,6 +641,120 @@ public:
 
 private:
     float m[16]; // row-major: element (r, c) at m[r*4+c]
+};
+
+// AABB - axis-aligned bounding box (Godot 3.6: core/aabb.h). Consists of a
+// position and a size; typically used for fast overlap tests and frustum
+// culling. The 2D counterpart in Godot is Rect2.
+class AABB {
+public:
+    // Constructors
+    constexpr AABB() = default;
+    constexpr AABB(const Vector3& p_position, const Vector3& p_size)
+        : position(p_position), size(p_size) {}
+
+    // Properties (Godot's 'position', 'size' and the computed 'end')
+    void set_position(const Vector3& p_value) { position = p_value; }
+    Vector3 get_position() const { return position; }
+
+    void set_size(const Vector3& p_value) { size = p_value; }
+    Vector3 get_size() const { return size; }
+
+    // Ending corner (position + size). Setting it changes the size.
+    void set_end(const Vector3& p_value) { size = p_value - position; }
+    Vector3 get_end() const { return position + size; }
+
+    // Returns an AABB with equivalent position and size, modified so that the
+    // most-negative corner is the origin and the size is positive.
+    AABB abs() const {
+        Vector3 min_corner = position.min(get_end());
+        Vector3 max_corner = position.max(get_end());
+        return AABB(min_corner, max_corner - min_corner);
+    }
+
+    // Returns true if this AABB completely encloses another one.
+    bool encloses(const AABB& p_with) const {
+        return has_point(p_with.position) && has_point(p_with.get_end());
+    }
+
+    // Returns a copy of this AABB expanded to include a given point.
+    AABB expand(const Vector3& p_to_point) const {
+        Vector3 min_corner = position.min(p_to_point);
+        Vector3 max_corner = (position + size).max(p_to_point);
+        return AABB(min_corner, max_corner - min_corner);
+    }
+
+    // Returns the volume of the AABB.
+    float get_area() const { return size.x * size.y * size.z; }
+
+    // Returns the center: position + size / 2.
+    Vector3 get_center() const { return position + size * 0.5f; }
+
+    // Gets one of the 8 corners (idx in [0, 8)); bit 0 = x, bit 1 = y, bit 2 = z.
+    Vector3 get_endpoint(int p_idx) const {
+        Vector3 corner = position;
+        if (p_idx & 1) corner.x += size.x;
+        if (p_idx & 2) corner.y += size.y;
+        if (p_idx & 4) corner.z += size.z;
+        return corner;
+    }
+
+    // Returns a copy grown by the given amount towards all sides.
+    AABB grow(float p_by) const {
+        return AABB(position - Vector3(p_by, p_by, p_by), size + Vector3(p_by * 2, p_by * 2, p_by * 2));
+    }
+
+    // True if the box is flat or empty (zero volume).
+    bool has_no_area() const { return get_area() == 0.0f; }
+
+    // True if the box is completely empty (all sizes zero).
+    bool has_no_surface() const { return size == Vector3(); }
+
+    // Returns true if the AABB contains a point.
+    bool has_point(const Vector3& p_point) const {
+        return position.x <= p_point.x && position.y <= p_point.y && position.z <= p_point.z &&
+               get_end().x >= p_point.x && get_end().y >= p_point.y && get_end().z >= p_point.z;
+    }
+
+    // Returns the intersection with another AABB. An empty AABB (size 0,0,0)
+    // is returned on failure.
+    AABB intersection(const AABB& p_with) const {
+        Vector3 min_corner = position.max(p_with.position);
+        Vector3 max_corner = get_end().min(p_with.get_end());
+        Vector3 box_size = max_corner - min_corner;
+        if (box_size.x < 0 || box_size.y < 0 || box_size.z < 0) {
+            return AABB(); // no overlap
+        }
+        return AABB(min_corner, box_size);
+    }
+
+    // Returns true if the AABB overlaps with another.
+    bool intersects(const AABB& p_with) const {
+        return !(p_with.position.x >= get_end().x || p_with.get_end().x <= position.x ||
+                 p_with.position.y >= get_end().y || p_with.get_end().y <= position.y ||
+                 p_with.position.z >= get_end().z || p_with.get_end().z <= position.z);
+    }
+
+    // Returns true if approximately equal (per-component epsilon comparison).
+    bool is_equal_approx(const AABB& p_aabb, float p_epsilon = 0.0001f) const {
+        return std::abs(position.x - p_aabb.position.x) < p_epsilon &&
+               std::abs(position.y - p_aabb.position.y) < p_epsilon &&
+               std::abs(position.z - p_aabb.position.z) < p_epsilon &&
+               std::abs(size.x - p_aabb.size.x) < p_epsilon &&
+               std::abs(size.y - p_aabb.size.y) < p_epsilon &&
+               std::abs(size.z - p_aabb.size.z) < p_epsilon;
+    }
+
+    bool operator==(const AABB& p_other) const { return position == p_other.position && size == p_other.size; }
+    bool operator!=(const AABB& p_other) const { return !(*this == p_other); }
+
+    // Returns a larger AABB that contains both this and the other.
+    AABB merge(const AABB& p_with) const {
+        return expand(p_with.position).expand(p_with.get_end());
+    }
+
+    Vector3 position;
+    Vector3 size;
 };
 
 } // namespace godot

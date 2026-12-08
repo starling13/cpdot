@@ -2,6 +2,7 @@
 #define GODOTPP_MATERIAL_HPP
 
 #include "godotpp/scene/resource.hpp"
+#include "godotpp/scene/texture.hpp"
 #include "godotpp/core/color.hpp"
 
 namespace godot {
@@ -18,6 +19,13 @@ public:
     // Surface base color (Godot's 'albedo_color')
     void set_albedo(const Color& p_albedo) { albedo = p_albedo; }
     Color get_albedo() const { return albedo; }
+
+    // Albedo texture (Godot's StandardMaterial3D 'albedo_texture'): sampled by
+    // the renderer and multiplied into the albedo color. This is where an
+    // imported MTL map_Kd image lives, so multi-material meshes render each
+    // surface with its own texture.
+    void set_albedo_texture(const Ref<Texture>& p_texture) { albedo_texture = p_texture; }
+    Ref<Texture> get_albedo_texture() const { return albedo_texture; }
 
     // Metallic factor 0..1 (Godot's 'metallic'): 0 = dielectric, 1 = metal.
     // Metals dim their diffuse term and tint their specular highlight with the
@@ -91,6 +99,7 @@ protected:
 
 private:
     Color albedo{1.0f, 1.0f, 1.0f, 1.0f}; // Godot's default white
+    Ref<Texture> albedo_texture;
     float metallic{0.0f};
     float roughness{1.0f};
     float metallic_specular{0.5f};
