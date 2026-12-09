@@ -25,6 +25,8 @@
 #include "godotpp/scene/primitive_mesh.hpp"
 #include "godotpp/scene/mesh_instance.hpp"
 #include "godotpp/scene/material.hpp"
+#include "godotpp/scene/image.hpp"
+#include "godotpp/scene/texture.hpp"
 #include "godotpp/physics/vehicle_body.hpp"
 #include "godotpp/physics/wheel_setup.hpp"
 #include "godotpp/physics/static_body.hpp"
@@ -62,23 +64,26 @@ public:
             vehicle->set_engine_force(0.0f);
             vehicle->set_brake(0.0f);
         }
-        // Steering.
+        // Steering. A positive steering angle produces a positive yaw torque,
+        // which turns the car left (it faces -Z). So A/Left = +steer, D/Right =
+        // -steer.
         float steer = 0.0f;
-        if (input_.key_a || input_.key_left) steer = -k_max_steer;
-        if (input_.key_d || input_.key_right) steer = k_max_steer;
+        if (input_.key_a || input_.key_left) steer = k_max_steer;
+        if (input_.key_d || input_.key_right) steer = -k_max_steer;
         vehicle->set_steering(steer);
     }
 
 private:
     VehicleBody* vehicle{nullptr};
-    static constexpr float k_engine_force = 60.0f; // per traction wheel
-    static constexpr float k_brake = 120.0f;
+    static constexpr float k_engine_force = 120.0f; // per traction wheel
+    static constexpr float k_brake = 180.0f;
     static constexpr float k_max_steer = 0.5f;      // radians
     SDLWindow::InputState input_;
 };
 
 // A top-down 3D perspective camera that follows the car from above and behind,
-// looking down at it.
+// looking down at it. The offset is fixed (no speed dependence and no lerp), so
+// the camera never zooms as the car accelerates or slows.
 class CameraFollower : public Node {
 public:
     CameraFollower() { set_process(true); }
@@ -89,23 +94,54 @@ public:
     void set_camera(Camera* p_cam) { camera = p_cam; }
 
     void _process(float p_delta) override {
+        (void)p_delta;
         if (!target || !camera) {
             return;
         }
         const Vector3 target_pos = target->get_global_position();
-        const Vector3 desired = target_pos + Vector3(0.0f, 16.0f, 12.0f);
-        // Smooth follow (exponential lerp, frame-rate independent).
-        const float t = 1.0f - std::exp(-8.0f * p_delta);
-        camera_position = Vector3::lerp(camera_position, desired, t);
-        camera->set_position(camera_position);
-        camera->look_at(target_pos + Vector3(0.0f, 0.0f, -6.0f));
+        // Fixed offset straight above the car (only Y > 0). No lerp: the camera
+        // tracks the car exactly, which avoids the zoom you get when a lagging
+        // camera catches up as the car slows. The car rotates in place under the
+        // fixed top-down view (GTA 1/2/Advance style).
+        camera->set_position(target_pos + Vector3(0.0f, 16.0f, 0.0f));
+        camera->look_at(target_pos);
     }
 
 private:
     Spatial* target{nullptr};
     Camera* camera{nullptr};
-    Vector3 camera_position{Vector3(0.0f, 16.0f, 12.0f)};
 };
+
+// A simple building facade: a grid of dark windows on a lighter wall (grayscale;
+// the material albedo tints it). The texture is multiplied by the albedo in the
+// renderer, so a grayscale facade + colored albedo gives a tinted building with
+// window detail.
+static Ref<Texture> make_building_texture(int p_size) {
+    Ref<Image> image(new Image());
+    image->create(p_size, p_size);
+    const int cols = 6;
+    const int rows = 8;
+    const int cw = p_size / cols;
+    const int ch = p_size / rows;
+    for (int y = 0; y < p_size; ++y) {
+        for (int x = 0; x < p_size; ++x) {
+            const int cx = x / cw;
+            const int cy = y / ch;
+            const int lx = x % cw;
+            const int ly = y % ch;
+            // Windows occupy the middle of each cell.
+            const bool in_window = (lx > cw * 0.25 && lx < cw * 0.75) &&
+                                   (ly > ch * 0.25 && ly < ch * 0.75);
+            float v = in_window ? 0.18f : 1.0f;
+            // Slight per-cell variation so each facade isn't perfectly uniform.
+            v *= 0.92f + 0.08f * ((cx * 7 + cy * 13) % 5) / 4.0f;
+            image->set_pixel(x, y, Color(v, v, v, 1.0f));
+        }
+    }
+    Ref<ImageTexture> tex(new ImageTexture());
+    tex->create_from_image(image);
+    return tex;
+}
 
 // Build the scene: the city (roads + buildings), lights, the car (VehicleBody
 // with wheels), and the top-down camera.
@@ -138,10 +174,13 @@ static Node* build_scene() {
     ground_body->add_child(ground_shape);
     root->add_child(ground_body);
 
-    // Buildings in a 4x4 grid. Cell size 12 (8 building + 4 road), centered.
-    const int grid_size = 4;
+    // Buildings in a 6x6 grid. Cell size 12 (8 building + 4 road), centered.
+    // The road plane and ground collider (100 x 100) cover the grid, which spans
+    // -30..30 on each axis, leaving road on every side.
+    const int grid_size = 6;
     const float cell = 12.0f;
     const float building_size = 8.0f;
+    const Ref<Texture> facade = make_building_texture(64);
     for (int i = 0; i < grid_size; ++i) {
         for (int j = 0; j < grid_size; ++j) {
             const float x = (i - (grid_size - 1) * 0.5f) * cell;
@@ -163,6 +202,7 @@ static Node* build_scene() {
             visual->set_mesh(m);
             Ref<Material> mat(new Material());
             mat->set_albedo(Color::from_hsv((i * 40 + j * 25) % 360, 0.35f, 0.55f));
+            mat->set_albedo_texture(facade);
             visual->set_surface_material(mat);
             visual->set_position(Vector3(0.0f, h * 0.5f, 0.0f));
             building->add_child(visual);
@@ -195,11 +235,16 @@ static Node* build_scene() {
     car->set_mass(40.0f);
     car->set_position(Vector3(0.0f, 0.5f, 0.0f)); // body origin at the car center
 
-    // Body collision shape (centered on the body origin).
+    // Body collision shape (centered on the body origin). It is narrower than
+    // the visual so its bottom stays above the ground: only the wheels touch the
+    // ground (via the suspension raycasts), so there is no body-ground friction
+    // to cancel the engine force. If the body touched the ground, Bullet's
+    // contact friction (~0.6 * weight) would nearly balance the drive force and
+    // the car would feel "lazy".
     CollisionShape* body_shape = new CollisionShape();
     body_shape->set_name("BodyShape");
     Ref<BoxShape> body_shape_res(new BoxShape());
-    body_shape_res->set_extents(Vector3(1.0f, 0.5f, 2.0f));
+    body_shape_res->set_extents(Vector3(1.0f, 0.3f, 2.0f));
     body_shape->set_shape(body_shape_res);
     car->add_child(body_shape);
 

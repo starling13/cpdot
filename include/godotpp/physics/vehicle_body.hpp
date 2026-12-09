@@ -95,6 +95,10 @@ protected:
     static constexpr float k_raycast_length = 2.0f;    // how far to raycast down
     static constexpr float k_steer_torque_factor = 15.0f; // steering responsiveness
     static constexpr float k_brake_factor = 1.0f;      // brake force scale
+    // Lateral grip: opposes the velocity component perpendicular to the forward
+    // direction so the car doesn't slide sideways when steering (the body is off
+    // the ground, so there is no contact friction to provide this).
+    static constexpr float k_lateral_friction = 1000.0f;
 };
 
 } // namespace godot

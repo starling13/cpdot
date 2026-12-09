@@ -48,7 +48,10 @@ static StaticBody* make_floor(Viewport* p_root) {
 }
 
 // A VehicleBody with four wheels, tuned for this engine (same values as demo 06).
-static VehicleBody* make_car(Viewport* p_root) {
+// p_body_height is the body collision shape's Y half-extent. 0.5 (default) keeps
+// the body touching the ground (contact friction); 0.3 lifts it off the ground so
+// the suspension is the only support (the demo's configuration).
+static VehicleBody* make_car(Viewport* p_root, float p_body_height = 0.5f) {
     VehicleBody* car = new VehicleBody();
     car->set_name("Car");
     car->set_mass(40.0f);
@@ -57,7 +60,7 @@ static VehicleBody* make_car(Viewport* p_root) {
     CollisionShape* body_shape = new CollisionShape();
     body_shape->set_name("BodyShape");
     Ref<BoxShape> body_shape_res(new BoxShape());
-    body_shape_res->set_extents(Vector3(1.0f, 0.5f, 2.0f));
+    body_shape_res->set_extents(Vector3(1.0f, p_body_height, 2.0f));
     body_shape->set_shape(body_shape_res);
     car->add_child(body_shape);
 
@@ -228,11 +231,52 @@ void test_vehicle_body_steering_turns() {
     std::cout << "PASS" << std::endl;
 }
 
+void test_vehicle_body_lateral_grip() {
+    std::cout << "Test: VehicleBody has lateral grip (no ice-sliding)" << std::endl;
+
+    SceneTree* tree = SceneTree::get_singleton();
+    Viewport* vp = new Viewport();
+    tree->set_root(vp);
+    make_floor(vp);
+
+    // Body off the ground (0.3), so there is no contact friction: the lateral
+    // grip must come from the VehicleBody's lateral friction, otherwise the car
+    // slides sideways like on ice.
+    VehicleBody* car = make_car(vp, 0.3f);
+
+    // Build up forward speed, then steer while moving.
+    car->set_engine_force(120.0f);
+    run_steps(tree, 60);
+    car->set_steering(0.5f);
+    run_steps(tree, 30);
+
+    // The velocity should be mostly in the forward direction (no lateral slide).
+    const Transform3D gt = car->get_global_transform();
+    const Vector3 forward = gt.basis * Vector3(0.0f, 0.0f, -1.0f);
+    const Vector3 velocity = car->get_velocity();
+    const float forward_speed = velocity.dot(forward);
+    const float lateral_speed = (velocity - forward * forward_speed).length();
+    std::cout << "  forward_speed=" << forward_speed
+              << " lateral_speed=" << lateral_speed << std::endl;
+    if (lateral_speed > 1.0f) {
+        std::cerr << "FAIL: car is sliding sideways (lateral_speed=" << lateral_speed
+                  << ")" << std::endl;
+        tree->set_root(nullptr);
+        delete vp;
+        exit(1);
+    }
+
+    tree->set_root(nullptr);
+    delete vp;
+    std::cout << "PASS" << std::endl;
+}
+
 int main() {
     test_vehicle_body_rests_on_floor();
     test_vehicle_body_engine_force_drives();
     test_vehicle_body_brake_slows();
     test_vehicle_body_steering_turns();
+    test_vehicle_body_lateral_grip();
     std::cout << "All vehicle body tests passed." << std::endl;
     return 0;
 }

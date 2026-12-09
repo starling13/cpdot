@@ -151,7 +151,9 @@ void VehicleBody::_physics_process(float p_delta) {
                 damp_force = ws->get_suspension_damping() * dLdt;
             }
 
-            const float total_force = spring_force - damp_force;
+            // damp_force is already -c * dL/dt (upward while compressing,
+            // downward while extending), so it is added to the spring force.
+            const float total_force = spring_force + damp_force;
             if (total_force > 0.0f) {
                 server->apply_force(this, hit.normal * total_force);
             }
@@ -193,6 +195,15 @@ void VehicleBody::_physics_process(float p_delta) {
     if (any_contact && brake > 0.0f && velocity.length() > 1e-4f) {
         const Vector3 brake_force = -velocity.normalized() * (brake * k_brake_factor);
         server->apply_force(this, brake_force);
+    }
+
+    // Lateral grip: oppose the velocity component perpendicular to the forward
+    // direction. The body is off the ground (no contact friction), so without
+    // this the car would slide sideways when steering, like on ice. This does
+    // not affect the longitudinal (forward) motion.
+    const Vector3 lateral_vel = velocity - forward * forward_speed;
+    if (lateral_vel.length() > 1e-4f) {
+        server->apply_force(this, -lateral_vel * k_lateral_friction);
     }
 
     // Steering: a yaw torque proportional to the steering angle and the forward
