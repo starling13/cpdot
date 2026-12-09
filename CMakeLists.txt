@@ -13,6 +13,14 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 pkg_check_modules(LIBPNG REQUIRED libpng)
 
+# OpenAL (audio). The installed libopenal-dev is not present, only the runtime
+# library (libopenal.so.1), so find_library() can't find an unversioned symlink.
+# Fall back to the explicit runtime path when the normal search fails.
+find_library(OPENAL_LIB NAMES OpenAL openal)
+if(NOT OPENAL_LIB)
+    set(OPENAL_LIB "/usr/lib/x86_64-linux-gnu/libopenal.so.1")
+endif()
+
 # Bullet physics backend (libbullet-dev ships no CMake config file, so link the
 # library names directly: Dynamics pulls in Collision + LinearMath). Bullet's own
 # headers use relative includes ("LinearMath/..."), hence the include path.
@@ -58,16 +66,19 @@ set(LIB_SOURCES
     src/render/gl2_renderer.cpp
     src/render/gl3_renderer.cpp
     src/render/sdl_window.cpp
+    src/audio/audio_server.cpp
+    src/audio/audio_stream_player.cpp
+    src/audio/audio_stream_player_3d.cpp
     src/engine.cpp
 )
 
 # Create static library
 add_library(godotpp_static STATIC ${LIB_SOURCES})
-target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES})
+target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB})
 
 # Create shared library
 add_library(godotpp SHARED ${LIB_SOURCES})
-target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES})
+target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB})
 
 # Demo applications - a progression from simplest to most complex. Each needs
 # SDL2 + OpenGL at link time.
@@ -97,6 +108,10 @@ target_link_libraries(demo_05_flight_sim godotpp_static ${BULLET_LIBRARIES} ${SD
 # with wheels.
 add_executable(demo_06_gta demo/06_gta.cpp)
 target_link_libraries(demo_06_gta godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES})
+
+# 07: sound - OpenAL AudioServer + AudioStreamSample + players.
+add_executable(demo_07_sound demo/07_sound.cpp)
+target_link_libraries(demo_07_sound godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${OPENAL_LIB})
 
 # OBJ/MTL import demo: renders the biplane hull from test_data/i15.obj with its
 # imported material + SPAIN1.png texture (path overridable via argv[1]).
@@ -138,6 +153,11 @@ add_test(NAME TestPhysics COMMAND test_physics)
 add_executable(test_vehicle_body tests/test_vehicle_body.cpp)
 target_link_libraries(test_vehicle_body godotpp_static ${BULLET_LIBRARIES})
 add_test(NAME TestVehicleBody COMMAND test_vehicle_body)
+
+# Audio (OpenAL-based AudioServer + AudioStreamSample + players).
+add_executable(test_audio tests/test_audio.cpp)
+target_link_libraries(test_audio godotpp_static ${OPENAL_LIB})
+add_test(NAME TestAudio COMMAND test_audio)
 
 add_executable(test_light tests/test_light.cpp)
 target_link_libraries(test_light godotpp_static)
