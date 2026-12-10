@@ -2,6 +2,12 @@
 // SPAIN1.png) and checks geometry, materials and textures against values known
 // to be correct for that file; plus synthetic OBJ cases (no normals/UVs,
 // negative indices, error paths).
+//
+// The i15 model is a multi-material export: 18 surfaces split at every usemtl
+// switch across 6 materials (Hood, Material, Material_NONE, Resin, Resin_NONE,
+// Steel). The per-surface tables below are the ground truth for the current
+// test data (Blender export, every face corner is a unique v/vt/vn triple, so
+// expanded vertices == face corners and indices == 3 * triangles).
 
 #include <cmath>
 #include <cstdio>
@@ -21,11 +27,30 @@ static void fail(const char* p_msg) {
     exit(1);
 }
 
-// Ground truth for test_data/i15.obj (Blender export of the i15 biplane hull):
-//   794 v / 678 vn / 912 vt, 482 faces -> 953 triangles after fan triangulation
-//   every face corner is a unique v/vt/vn triple -> 912 expanded vertices
-//   single material "Material": Kd (1,1,1), Ks 0.191609, Ns 96.078431, map_Kd SPAIN1.png
+// Ground truth for test_data/i15.obj (Blender export of the i15 biplane):
+//   2220 v / 2128 vt / 1861 vn, 1426 faces -> 2859 triangles after fan
+//   triangulation, 18 surfaces (one per usemtl run), 2434 expanded vertices
+//   and 8577 indices (every face corner is a unique v/vt/vn triple).
 static const char* I15_OBJ = GODOTPP_TEST_DATA "/i15.obj";
+
+// Per-surface ground truth, in file order (surface index -> ...).
+static const char* const kSurfaceNames[18] = {
+    "Material", "Hood", "Steel", "Material", "Material_NONE", "Resin", "Resin_NONE",
+    "Material", "Hood", "Material", "Steel", "Material", "Resin_NONE", "Material",
+    "Steel", "Material", "Material_NONE", "Material",
+};
+static const int kSurfaceVerts[18] = {
+    942, 152, 21, 24, 60, 12, 108, 157, 64, 155, 8, 80, 168, 76, 215, 40, 62, 90,
+};
+static const int kSurfaceIndices[18] = {
+    2955, 726, 57, 72, 174, 30, 576, 603, 288, 597, 12, 234, 750, 246, 585, 144, 312, 216,
+};
+// A surface carries UVs when any of its corners has a vt coordinate. The Steel
+// surfaces and Material_NONE[16] are pure i//k (no vt), so they have no UVs.
+static const bool kSurfaceHasUv[18] = {
+    true, true, false, true, true, true, true, true, true, true, false, true,
+    true, true, false, true, false, true,
+};
 
 void test_load_biplane_hull() {
     std::cout << "Test: ObjLoader imports the biplane hull (i15.obj)" << std::endl;
@@ -38,55 +63,93 @@ void test_load_biplane_hull() {
     }
     if (mesh.is_null()) fail("mesh is null after successful load");
 
-    // One usemtl switch in the file -> exactly one surface, named after the material.
-    if (mesh->get_surface_count() != 1) {
-        std::cerr << "FAIL: expected 1 surface, got " << mesh->get_surface_count() << std::endl;
-        exit(1);
-    }
-    if (!(mesh->surface_get_name(0) == "Material")) fail("surface must be named after the MTL material");
-
-    // Geometry: every face corner is unique, so expanded vertices == 912 and
-    // indices == 953 triangles * 3.
-    if (mesh->surface_get_array_len(0) != 912) {
-        std::cerr << "FAIL: expected 912 vertices, got " << mesh->surface_get_array_len(0) << std::endl;
-        exit(1);
-    }
-    if (mesh->surface_get_array_index_len(0) != 2859) {
-        std::cerr << "FAIL: expected 2859 indices, got " << mesh->surface_get_array_index_len(0) << std::endl;
+    // 18 surfaces, one per usemtl run.
+    if (mesh->get_surface_count() != 18) {
+        std::cerr << "FAIL: expected 18 surfaces, got " << mesh->get_surface_count() << std::endl;
         exit(1);
     }
 
-    // Format: vertices + normals (vn present) + UVs (vt present) + index mode.
-    int format = mesh->surface_get_format(0);
-    if (!(format & Mesh::ARRAY_FORMAT_VERTEX)) fail("VERTEX bit missing");
-    if (!(format & Mesh::ARRAY_FORMAT_NORMAL)) fail("NORMAL bit missing");
-    if (!(format & Mesh::ARRAY_FORMAT_TEX_UV)) fail("TEX_UV bit missing");
-    if (!(format & Mesh::ARRAY_FORMAT_INDEX)) fail("INDEX bit missing");
+    // Per-surface geometry: name, vertex count, index count, UV presence.
+    for (int i = 0; i < 18; ++i) {
+        if (!(mesh->surface_get_name(i) == kSurfaceNames[i])) {
+            std::cerr << "FAIL: surface " << i << " named '" << mesh->surface_get_name(i).utf8()
+                      << "', expected '" << kSurfaceNames[i] << "'" << std::endl;
+            exit(1);
+        }
+        if (mesh->surface_get_array_len(i) != kSurfaceVerts[i]) {
+            std::cerr << "FAIL: surface " << i << " has " << mesh->surface_get_array_len(i)
+                      << " vertices, expected " << kSurfaceVerts[i] << std::endl;
+            exit(1);
+        }
+        if (mesh->surface_get_array_index_len(i) != kSurfaceIndices[i]) {
+            std::cerr << "FAIL: surface " << i << " has " << mesh->surface_get_array_index_len(i)
+                      << " indices, expected " << kSurfaceIndices[i] << std::endl;
+            exit(1);
+        }
 
-    // All indices in range; every vertex has a normal and a UV.
-    const std::vector<int>& indices = mesh->get_surface_indices(0);
-    for (int idx : indices) {
-        if (idx < 0 || idx >= 912) fail("index out of range");
+        // Format: vertices + normals + index mode always; UVs only when the
+        // surface has vt data.
+        int format = mesh->surface_get_format(i);
+        if (!(format & Mesh::ARRAY_FORMAT_VERTEX)) fail("VERTEX bit missing");
+        if (!(format & Mesh::ARRAY_FORMAT_NORMAL)) fail("NORMAL bit missing");
+        if (!(format & Mesh::ARRAY_FORMAT_INDEX)) fail("INDEX bit missing");
+        if (kSurfaceHasUv[i] && !(format & Mesh::ARRAY_FORMAT_TEX_UV)) {
+            std::cerr << "FAIL: surface " << i << " must have UVs" << std::endl;
+            exit(1);
+        }
+        if (!kSurfaceHasUv[i] && (format & Mesh::ARRAY_FORMAT_TEX_UV)) {
+            std::cerr << "FAIL: surface " << i << " must not have UVs" << std::endl;
+            exit(1);
+        }
+
+        // All indices in range; normals cover every vertex.
+        const std::vector<int>& indices = mesh->get_surface_indices(i);
+        for (int idx : indices) {
+            if (idx < 0 || idx >= kSurfaceVerts[i]) fail("index out of range");
+        }
+        if (mesh->get_surface_normals(i).size() != static_cast<size_t>(kSurfaceVerts[i])) {
+            std::cerr << "FAIL: surface " << i << " normals must cover every vertex" << std::endl;
+            exit(1);
+        }
+        // UVs cover every vertex when present.
+        if (kSurfaceHasUv[i] &&
+            mesh->get_surface_uvs(i).size() != static_cast<size_t>(kSurfaceVerts[i])) {
+            std::cerr << "FAIL: surface " << i << " UVs must cover every vertex" << std::endl;
+            exit(1);
+        }
     }
-    if (mesh->get_surface_normals(0).size() != 912) fail("normals must cover every vertex");
-    if (mesh->get_surface_uvs(0).size() != 912) fail("UVs must cover every vertex");
 
     // Normals are unit length (explicit vn data from the file).
-    for (const Vector3& n : mesh->get_surface_normals(0)) {
-        if (!APPROX_EQ(n.length(), 1.0f, 0.01f)) fail("normal not unit length");
+    for (int i = 0; i < 18; ++i) {
+        for (const Vector3& n : mesh->get_surface_normals(i)) {
+            if (!APPROX_EQ(n.length(), 1.0f, 0.01f)) fail("normal not unit length");
+        }
     }
 
-    // AABB of the referenced vertices (computed from the file's v/f data).
+    // Totals: every face corner is unique, so total vertices == total indices
+    // and total indices == 3 * triangles (2859).
+    int total_verts = 0, total_indices = 0;
+    for (int i = 0; i < 18; ++i) {
+        total_verts += kSurfaceVerts[i];
+        total_indices += kSurfaceIndices[i];
+    }
+    if (total_verts != 2434 || total_indices != 8577) {
+        std::cerr << "FAIL: totals wrong (verts=" << total_verts << " indices=" << total_indices
+                  << ")" << std::endl;
+        exit(1);
+    }
+
+    // AABB of the referenced vertices (computed from the file's v data).
     AABB aabb = mesh->get_aabb();
-    if (!APPROX_EQ(aabb.position.x, -2.463013f, 0.001f) || !APPROX_EQ(aabb.size.x, 4.644143f, 0.001f)) {
+    if (!APPROX_EQ(aabb.position.x, -2.905541f, 0.001f) || !APPROX_EQ(aabb.size.x, 5.760854f, 0.001f)) {
         std::cerr << "FAIL: AABB x [" << aabb.position.x << ", " << (aabb.position.x + aabb.size.x) << "]" << std::endl;
         exit(1);
     }
-    if (!APPROX_EQ(aabb.position.y, -0.537693f, 0.001f) || !APPROX_EQ(aabb.size.y, 2.179242f, 0.001f)) {
+    if (!APPROX_EQ(aabb.position.y, -1.694755f, 0.001f) || !APPROX_EQ(aabb.size.y, 3.401376f, 0.001f)) {
         std::cerr << "FAIL: AABB y [" << aabb.position.y << ", " << (aabb.position.y + aabb.size.y) << "]" << std::endl;
         exit(1);
     }
-    if (!APPROX_EQ(aabb.position.z, -1.729383f, 0.001f) || !APPROX_EQ(aabb.size.z, 3.458767f, 0.001f)) {
+    if (!APPROX_EQ(aabb.position.z, -4.862102f, 0.001f) || !APPROX_EQ(aabb.size.z, 9.724204f, 0.001f)) {
         std::cerr << "FAIL: AABB z [" << aabb.position.z << ", " << (aabb.position.z + aabb.size.z) << "]" << std::endl;
         exit(1);
     }
@@ -97,47 +160,77 @@ void test_load_biplane_hull() {
     std::cout << "PASS" << std::endl;
 }
 
+// Checks one surface's material against the MTL entry for its material name.
+static void check_material(const Ref<ArrayMesh>& mesh, int surf_idx,
+                           const char* name, float albedo_r, float albedo_g, float albedo_b,
+                           float metallic_specular, float roughness, bool has_texture) {
+    Ref<Material> material = mesh->surface_get_material(surf_idx);
+    if (material.is_null()) {
+        std::cerr << "FAIL: surface " << surf_idx << " must carry its MTL material" << std::endl;
+        exit(1);
+    }
+
+    Color albedo = material->get_albedo();
+    if (!APPROX_EQ(albedo.r, albedo_r, 0.001f) || !APPROX_EQ(albedo.g, albedo_g, 0.001f) ||
+        !APPROX_EQ(albedo.b, albedo_b, 0.001f)) {
+        std::cerr << "FAIL: surface " << surf_idx << " (" << name << ") albedo incorrect" << std::endl;
+        exit(1);
+    }
+    if (!APPROX_EQ(material->get_metallic_specular(), metallic_specular, 0.001f)) {
+        std::cerr << "FAIL: surface " << surf_idx << " (" << name << ") metallic_specular "
+                  << material->get_metallic_specular() << std::endl;
+        exit(1);
+    }
+    if (!APPROX_EQ(material->get_roughness(), roughness, 0.001f)) {
+        std::cerr << "FAIL: surface " << surf_idx << " (" << name << ") roughness "
+                  << material->get_roughness() << std::endl;
+        exit(1);
+    }
+
+    Ref<Texture> tex = material->get_albedo_texture();
+    if (has_texture) {
+        if (tex.is_null()) {
+            std::cerr << "FAIL: surface " << surf_idx << " (" << name << ") must carry the map_Kd texture" << std::endl;
+            exit(1);
+        }
+        const ImageTexture* img_tex = dynamic_cast<const ImageTexture*>(tex.get_ptr());
+        if (!img_tex) fail("texture must be an ImageTexture");
+        Ref<Image> image = img_tex->get_image();
+        if (image.is_null() || image->is_empty()) fail("texture image is empty");
+        if (image->get_width() != 1024 || image->get_height() != 1024) {
+            std::cerr << "FAIL: SPAIN1.png decoded as " << image->get_width() << "x"
+                      << image->get_height() << std::endl;
+            exit(1);
+        }
+    } else if (!tex.is_null()) {
+        std::cerr << "FAIL: surface " << surf_idx << " (" << name << ") must not have a texture" << std::endl;
+        exit(1);
+    }
+}
+
 void test_biplane_material_and_texture() {
     std::cout << "Test: ObjLoader MTL material + SPAIN1.png texture" << std::endl;
 
     Ref<ArrayMesh> mesh;
     if (ObjLoader::load(I15_OBJ, mesh) != OK) fail("load failed");
 
-    Ref<Material> material = mesh->surface_get_material(0);
-    if (material.is_null()) fail("surface must carry its MTL material");
-
-    // Kd 1 1 1 -> white albedo; d absent -> alpha 1.
-    Color albedo = material->get_albedo();
-    if (!APPROX_EQ(albedo.r, 1.0f, 0.001f) || !APPROX_EQ(albedo.g, 1.0f, 0.001f) ||
-        !APPROX_EQ(albedo.b, 1.0f, 0.001f)) {
-        fail("albedo must be the MTL Kd (white)");
-    }
-
-    // Ks 0.191609 -> metallic_specular = max component.
-    if (!APPROX_EQ(material->get_metallic_specular(), 0.191609f, 0.001f)) {
-        std::cerr << "FAIL: metallic_specular " << material->get_metallic_specular() << std::endl;
-        exit(1);
-    }
-
-    // Ns 96.078431 -> roughness = 1 - Ns/256 ~= 0.6247.
-    if (!APPROX_EQ(material->get_roughness(), 1.0f - 96.078431f / 256.0f, 0.001f)) {
-        std::cerr << "FAIL: roughness " << material->get_roughness() << std::endl;
-        exit(1);
-    }
-
-    // map_Kd SPAIN1.png -> albedo texture with the decoded 1024x1024 image.
-    Ref<Texture> tex = material->get_albedo_texture();
-    if (tex.is_null()) fail("material must carry the map_Kd texture");
-    const ImageTexture* img_tex = dynamic_cast<const ImageTexture*>(tex.get_ptr());
-    if (!img_tex) fail("texture must be an ImageTexture");
-    Ref<Image> image = img_tex->get_image();
-    if (image.is_null() || image->is_empty()) fail("texture image is empty");
-    if (image->get_width() != 1024 || image->get_height() != 1024) {
-        std::cerr << "FAIL: SPAIN1.png decoded as " << image->get_width() << "x" << image->get_height() << std::endl;
-        exit(1);
-    }
+    // MTL mapping: albedo = Kd, metallic_specular = max(Ks), roughness = 1 - Ns/256.
+    // Surface 0 = "Material" (Kd white, Ks 0.191609, Ns 96.078431, map_Kd SPAIN1.png).
+    check_material(mesh, 0, "Material", 1.0f, 1.0f, 1.0f, 0.191609f, 1.0f - 96.078431f / 256.0f, true);
+    // Surface 1 = "Hood" (Kd white, Ks 1.0, Ns 127.450980, map_Kd SPAIN1.png).
+    check_material(mesh, 1, "Hood", 1.0f, 1.0f, 1.0f, 1.0f, 1.0f - 127.450980f / 256.0f, true);
+    // Surface 2 = "Steel" (Kd black, Ks 0.5, Ns 388.235294 -> roughness clamped to 0, no texture).
+    check_material(mesh, 2, "Steel", 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, false);
+    // Surface 5 = "Resin" (Kd black, Ks 0.083942, Ns 62.745098, map_Kd SPAIN1.png).
+    check_material(mesh, 5, "Resin", 0.0f, 0.0f, 0.0f, 0.083942f, 1.0f - 62.745098f / 256.0f, true);
+    // Surface 6 = "Resin_NONE" (Kd black, Ks 0.083942, Ns 62.745098, no map_Kd).
+    check_material(mesh, 6, "Resin_NONE", 0.0f, 0.0f, 0.0f, 0.083942f, 1.0f - 62.745098f / 256.0f, false);
 
     // The texture must actually contain non-white content (the Spanish flag).
+    Ref<Material> material = mesh->surface_get_material(0);
+    Ref<Texture> tex = material->get_albedo_texture();
+    const ImageTexture* img_tex = dynamic_cast<const ImageTexture*>(tex.get_ptr());
+    Ref<Image> image = img_tex->get_image();
     bool has_color = false;
     for (int y = 0; y < image->get_height() && !has_color; y += 32) {
         for (int x = 0; x < image->get_width(); x += 32) {

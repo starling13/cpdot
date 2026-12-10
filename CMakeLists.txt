@@ -185,3 +185,28 @@ add_executable(test_obj_loader tests/test_obj_loader.cpp)
 target_link_libraries(test_obj_loader godotpp_static ${LIBPNG_LIBRARIES})
 target_compile_definitions(test_obj_loader PRIVATE GODOTPP_TEST_DATA="${CMAKE_SOURCE_DIR}/test_data")
 add_test(NAME TestObjLoader COMMAND test_obj_loader)
+
+# Core containers: Godot-style String (string.hpp).
+add_executable(test_string tests/test_string.cpp)
+target_link_libraries(test_string godotpp_static)
+add_test(NAME TestString COMMAND test_string)
+
+# Core containers: Variant (the type-erased value holder).
+add_executable(test_variant tests/test_variant.cpp)
+target_link_libraries(test_variant godotpp_static)
+add_test(NAME TestVariant COMMAND test_variant)
+
+# Core types: Color (RGBA + HSV).
+add_executable(test_color tests/test_color.cpp)
+target_link_libraries(test_color godotpp_static)
+add_test(NAME TestColor COMMAND test_color)
+
+# Core containers: List, Set, Dictionary.
+add_executable(test_containers tests/test_containers.cpp)
+target_link_libraries(test_containers godotpp_static)
+add_test(NAME TestContainers COMMAND test_containers)
+
+# Scene resources: Material (simplified StandardMaterial3D).
+add_executable(test_material tests/test_material.cpp)
+target_link_libraries(test_material godotpp_static)
+add_test(NAME TestMaterial COMMAND test_material)

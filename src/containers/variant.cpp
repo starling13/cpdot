@@ -11,9 +11,13 @@ Variant::Variant(Object* p_obj) : type(VARIANT_OBJECT) {
 Variant::Variant(const Variant& other) : type(other.type) {
     switch (type) {
         case VARIANT_BOOL:
+            bool_val = other.bool_val;
+            break;
         case VARIANT_INT:
+            int_val = other.int_val;
+            break;
         case VARIANT_FLOAT:
-            // Copy primitive values
+            float_val = other.float_val;
             break;
         case VARIANT_STRING:
             str_val = other.str_val;
@@ -41,6 +45,15 @@ Variant::Variant(const Variant& other) : type(other.type) {
 
 Variant::Variant(Variant&& other) noexcept : type(other.type) {
     switch (type) {
+        case VARIANT_BOOL:
+            bool_val = other.bool_val;
+            break;
+        case VARIANT_INT:
+            int_val = other.int_val;
+            break;
+        case VARIANT_FLOAT:
+            float_val = other.float_val;
+            break;
         case VARIANT_STRING:
             str_val = ::std::move(other.str_val);
             break;
@@ -75,8 +88,17 @@ Variant& Variant::operator=(const Variant& other) {
     }
     
     type = other.type;
-    
+
     switch (type) {
+        case VARIANT_BOOL:
+            bool_val = other.bool_val;
+            break;
+        case VARIANT_INT:
+            int_val = other.int_val;
+            break;
+        case VARIANT_FLOAT:
+            float_val = other.float_val;
+            break;
         case VARIANT_STRING:
             str_val = other.str_val;
             break;
@@ -112,8 +134,17 @@ Variant& Variant::operator=(Variant&& other) noexcept {
     }
     
     type = other.type;
-    
+
     switch (type) {
+        case VARIANT_BOOL:
+            bool_val = other.bool_val;
+            break;
+        case VARIANT_INT:
+            int_val = other.int_val;
+            break;
+        case VARIANT_FLOAT:
+            float_val = other.float_val;
+            break;
         case VARIANT_STRING:
             str_val = ::std::move(other.str_val);
             break;

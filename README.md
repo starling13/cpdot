@@ -143,7 +143,7 @@ Layers:
 
 ```sh
 cmake -S . -B build && cmake --build build -j
-cd build && ctest --output-on-failure     # 13 suites
+cd build && ctest --output-on-failure     # 19 suites
 
 DISPLAY=:0 ./build/demo_01_minimal        # minimal (engine init, close window)
 DISPLAY=:0 ./build/demo_02_minimal_scene  # minimal scene (plane, ball, spotlight)
@@ -161,11 +161,12 @@ use relative includes).
 
 ## Testing
 
-Thirteen CTest suites, all green as of the current stage:
+Nineteen CTest suites, all green as of the current stage:
 
 `TestNode`, `TestSpatial`, `TestMath`, `TestMesh`, `TestCamera`,
-`TestRenderer`, `TestPhysics`, `TestVehicleBody`, `TestLight`,
-`TestTexture`, `TestEngine`, `TestArrayMesh`, `TestObjLoader`.
+`TestRenderer`, `TestPhysics`, `TestVehicleBody`, `TestAudio`,
+`TestLight`, `TestTexture`, `TestEngine`, `TestArrayMesh`, `TestObjLoader`,
+`TestString`, `TestVariant`, `TestColor`, `TestContainers`, `TestMaterial`.
 
 They cover the math-core conventions (YXZ Euler, column Basis ctor, `look_at`),
 the physics hierarchy and contact probes, the `VehicleBody` raycast-vehicle
@@ -173,8 +174,11 @@ simulation (suspension, engine force, braking, steering), light-to-`LightInfo`
 conversion, image/texture wrapping, the Engine frame semantics (fixed-step
 `_physics_process`, end-of-frame `queue_free`, SceneTree singleton -> active
 engine tree), the ArrayMesh surface API, and OBJ/MTL import against the i15
-biplane hull in `test_data/` (exact vertex/index/AABB counts, MTL->Material
-mapping, PNG decode) plus synthetic error paths.
+biplane hull in `test_data/` (per-surface vertex/index counts, MTL->Material
+mapping, PNG decode) plus synthetic error paths. The core-type suites cover
+`String`, `Variant` (including object reference counting), `Color` (including
+HSV), the `List`/`Set`/`Dictionary` containers, and `Material` (properties and
+flags).
 
 ## Status
 

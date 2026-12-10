@@ -140,18 +140,23 @@ public:
     
 private:
     VariantType type;
-    
+
     union {
         bool bool_val;
         int int_val;
         float float_val;
-        String str_val;
         Vector2 vec2_val;
         Vector3 vec3_val;
         Quaternion quat_val;
         Transform3D xform_val;
         Object* obj_val;
     };
+
+    // Kept outside the union: String is non-trivially destructible, so as a
+    // union member it would be left uninitialized whenever the variant holds a
+    // different type (assigning to it would be undefined behavior). As a normal
+    // member it is always constructed and destroyed.
+    String str_val;
 };
 
 } // namespace godot

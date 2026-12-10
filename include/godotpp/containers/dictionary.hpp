@@ -124,11 +124,11 @@ public:
         return false;
     }
 
-    // Keys and values
+    // Keys and values. (List wraps std::list, which has no reserve(), so the
+    // result is built by push_back without pre-allocation.)
     template <typename Container = List<K>>
     Container keys() const {
         Container result;
-        result.reserve(size());
         for (const auto& pair : data) {
             result.push_back(pair.first);
         }
@@ -138,7 +138,6 @@ public:
     template <typename Container = List<V>>
     Container values() const {
         Container result;
-        result.reserve(size());
         for (const auto& pair : data) {
             result.push_back(pair.second);
         }
