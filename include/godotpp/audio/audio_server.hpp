@@ -29,7 +29,10 @@ public:
     struct Playback {
         friend class AudioServer;
         ALuint source{0};
-        ALuint buffer{0};
+        // The stream is split into a queue of buffers (chunks). A single
+        // buffer for the whole stream fails silently on this OpenAL build for
+        // long files (~4 MB / ~2M frames), so we chunk and queue them instead.
+        std::vector<ALuint> buffers;
         AudioStreamSample* sample{nullptr};
         bool active{false};
         bool paused{false};
@@ -85,7 +88,7 @@ private:
     static void shutdown_static();
 
     void apply_source_gain(Playback* p_playback);
-    void create_buffer(AudioStreamSample* p_sample, ALuint& p_buffer);
+    void create_buffers(AudioStreamSample* p_sample, std::vector<ALuint>& p_buffers);
 
     ALCdevice* device_{nullptr};
     ALCcontext* context_{nullptr};

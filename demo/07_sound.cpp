@@ -9,6 +9,7 @@
 // reports it and the players are no-ops (the window still opens).
 
 #include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <vector>
 
@@ -36,6 +37,21 @@ static Ref<AudioStreamSample> make_tone(float p_frequency, int p_frames, int p_r
     return Ref<AudioStreamSample>(sample);
 }
 
+// Finds the Ogg Vorbis file: argv[1] wins, otherwise try the usual run
+// locations (source root and build directory).
+static String find_ogg_path(int argc, char** argv) {
+    if (argc > 1) return String(argv[1]);
+    const char* candidates[] = { "test_data/1.ogg", "../test_data/1.ogg" };
+    for (const char* path : candidates) {
+        FILE* f = std::fopen(path, "rb");
+        if (f) {
+            std::fclose(f);
+            return String(path);
+        }
+    }
+    return String("test_data/1.ogg"); // will fail with a clear error below
+}
+
 // Drives the sound players from keyboard input and keeps the sample resources
 // alive for the scene's lifetime.
 class SoundController : public Node {
@@ -57,6 +73,11 @@ public:
         pos_tone = p_tone;
     }
 
+    void set_ogg_player(AudioStreamPlayer* p_player, Ref<AudioStreamSample> p_sample) {
+        ogg_player = p_player;
+        ogg_sample = p_sample;
+    }
+
     void _input(const SDLWindow::InputState& p_input) override {
         input_ = p_input;
     }
@@ -66,25 +87,34 @@ public:
         // Keep the listener ("ear") at a fixed position so the positional tone
         // (emitted at the origin) has a direction relative to it.
         AudioServer::get_singleton()->set_listener_position(Vector3(0.0f, 0.0f, -10.0f));
-        if (input_.key_space) {
+        // Play on the key-down edge (not every frame while held) so the audio
+        // isn't restarted from the beginning while the key is held down.
+        if (input_.key_space && !prev_input_.key_space) {
             shot_player->play();
         }
-        if (input_.key_shift) {
+        if (input_.key_shift && !prev_input_.key_shift) {
             pos_player->play();
         }
+        if (input_.key_w && !prev_input_.key_w && ogg_player) {
+            ogg_player->play();
+        }
+        prev_input_ = input_;
     }
 
 private:
     AudioStreamPlayer* loop_player{nullptr};
     AudioStreamPlayer* shot_player{nullptr};
     AudioStreamPlayer* pos_player{nullptr};
+    AudioStreamPlayer* ogg_player{nullptr};
     Ref<AudioStreamSample> loop_tone;
     Ref<AudioStreamSample> shot_tone;
     Ref<AudioStreamSample> pos_tone;
+    Ref<AudioStreamSample> ogg_sample;
     SDLWindow::InputState input_;
+    SDLWindow::InputState prev_input_;
 };
 
-static Node* build_scene() {
+static Node* build_scene(Ref<AudioStreamSample> ogg_sample) {
     Node* root = new Node();
     root->set_name("Scene");
 
@@ -131,10 +161,23 @@ static Node* build_scene() {
     // The controller also triggers the positional player on Shift.
     controller->set_positional_player(pos_player, pos_tone);
 
+    // Ogg Vorbis file (test_data/1.ogg), triggered by W. Only added when the
+    // file loaded successfully; otherwise the demo runs with the synthetic
+    // tones only.
+    if (!ogg_sample.is_null()) {
+        AudioStreamPlayer* ogg_player = new AudioStreamPlayer();
+        ogg_player->set_name("OggPlayer");
+        ogg_player->set_stream(ogg_sample.get_ptr());
+        ogg_player->set_loop(false);
+        ogg_player->set_volume_db(0.0f);
+        root->add_child(ogg_player);
+        controller->set_ogg_player(ogg_player, ogg_sample);
+    }
+
     return root;
 }
 
-int main() {
+int main(int argc, char** argv) {
     std::cout << "=== GodotPP demo 07: sound (OpenAL) ===" << std::endl;
 
     Engine engine;
@@ -144,9 +187,29 @@ int main() {
     engine.set_physics_step(1.0f / 60.0f);
     engine.set_thread_model(Engine::SINGLE);
 
-    engine.set_root(build_scene());
+    // Load the Ogg Vorbis file (test_data/1.ogg) so the demo exercises the
+    // load_ogg path with a real recording. If it's missing or corrupt, the
+    // demo falls back to the synthetic tones only.
+    const String ogg_path = find_ogg_path(argc, argv);
+    Ref<AudioStreamSample> ogg_sample;
+    {
+        AudioStreamSample* ogg = new AudioStreamSample();
+        const Error err = ogg->load_ogg(ogg_path);
+        if (err == OK) {
+            std::cout << "Ogg Vorbis: " << ogg_path.utf8() << " ("
+                      << ogg->get_length() << "s, " << ogg->get_mix_rate() << " Hz, "
+                      << (ogg->is_stereo() ? "stereo" : "mono") << ")" << std::endl;
+            ogg_sample = Ref<AudioStreamSample>(ogg);
+        } else {
+            std::cerr << "Warning: could not load '" << ogg_path.utf8() << "': "
+                      << error_string(err) << "; using synthetic tones only." << std::endl;
+            delete ogg;
+        }
+    }
 
-    std::cout << "Looping tone playing. Space = one-shot tone, Shift = positional tone, ESC to quit." << std::endl;
+    engine.set_root(build_scene(ogg_sample));
+
+    std::cout << "Looping tone playing. Space = one-shot tone, Shift = positional tone, W = Ogg Vorbis file, ESC to quit." << std::endl;
 
     engine.run();
 
