@@ -1,7 +1,9 @@
 #ifndef GODOTPP_AUDIO_SERVER_HPP
 #define GODOTPP_AUDIO_SERVER_HPP
 
-#include "godotpp/audio/openal.hpp"
+#include <AL/al.h>
+#include <AL/alc.h>
+
 #include "godotpp/audio/audio_stream_sample.hpp"
 #include "godotpp/core/math.hpp"
 
@@ -15,8 +17,8 @@ namespace godot {
 // through the server; the server manages the underlying OpenAL buffers and
 // sources and keeps them in sync.
 //
-// The installed OpenAL-Soft build only exposes the generic property API and
-// the ALC context API, so everything here is driven through those. If no audio
+// The OpenAL backend uses the system <AL/al.h> / <AL/alc.h> headers (the
+// libopenal-dev package), which match the installed libopenal.so.1. If no audio
 // device can be opened (e.g. a headless environment), initialize() fails and
 // all playback operations become no-ops; is_initialized() reports the state.
 class AudioServer {
@@ -26,8 +28,8 @@ public:
     // only AudioServer (a friend) accesses the fields.
     struct Playback {
         friend class AudioServer;
-        ALint source{0};
-        ALint buffer{0};
+        ALuint source{0};
+        ALuint buffer{0};
         AudioStreamSample* sample{nullptr};
         bool active{false};
         bool paused{false};
@@ -78,9 +80,12 @@ public:
 
 private:
     AudioServer();
+    // atexit hook: the singleton is intentionally never deleted (project
+    // convention), so release the OpenAL device at program exit.
+    static void shutdown_static();
 
     void apply_source_gain(Playback* p_playback);
-    void create_buffer(AudioStreamSample* p_sample, ALint& p_buffer);
+    void create_buffer(AudioStreamSample* p_sample, ALuint& p_buffer);
 
     ALCdevice* device_{nullptr};
     ALCcontext* context_{nullptr};

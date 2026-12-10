@@ -154,10 +154,11 @@ DISPLAY=:0 ./build/demo_06_gta            # GTA-style (VehicleBody car)
 DISPLAY=:0 ./build/obj_demo [model.obj]   # OBJ import (default: test_data/i15.obj)
 ```
 
-Dependencies: C++11, SDL2, OpenGL, `libpng` and `libbullet-dev` (Bullet linked
+Dependencies: C++11, SDL2, OpenGL, `libpng`, `libbullet-dev` (Bullet linked
 manually — `-lBulletDynamics -lBulletCollision -lLinearMath`, with
 `/usr/include/bullet` added to the include path because Bullet's own headers
-use relative includes).
+use relative includes) and `libopenal-dev` (provides the `<AL/al.h>` /
+`<AL/alc.h>` headers and `libopenal.so` that the audio server uses).
 
 ## Testing
 

@@ -2,6 +2,7 @@
 #define GODOTPP_AUDIO_STREAM_SAMPLE_HPP
 
 #include "godotpp/audio/audio_stream.hpp"
+#include "godotpp/core/error.hpp"
 
 #include <vector>
 
@@ -67,6 +68,11 @@ public:
         const float frames = static_cast<float>(data.size()) / channels;
         return frames / static_cast<float>(mix_rate);
     }
+
+    // Load an Ogg Vorbis file (libvorbis). Decodes to 32-bit float PCM,
+    // interleaved when stereo. Returns OK on success, ERR_FILE_NOT_FOUND when
+    // the file cannot be opened, or ERR_INVALID_DATA for corrupt data.
+    Error load_ogg(const String& p_path);
 
 protected:
     std::vector<float> data; // interleaved 32-bit float samples

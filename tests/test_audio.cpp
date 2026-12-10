@@ -18,6 +18,9 @@ using namespace godot;
 
 #define APPROX_EQ(a, b, eps) (std::abs((a) - (b)) < (eps))
 
+#define CHECK(cond, msg) \
+    do { if (!(cond)) { std::cerr << "FAIL: " << msg << std::endl; exit(1); } } while (0)
+
 // A sample with p_frames frames at p_rate Hz, mono.
 static AudioStreamSample* make_sample(int p_frames, int p_rate = 44100) {
     AudioStreamSample* sample = new AudioStreamSample();
@@ -52,6 +55,48 @@ void test_audio_stream_sample_length() {
 
     delete mono;
     delete stereo;
+    std::cout << "PASS" << std::endl;
+}
+
+void test_audio_stream_sample_ogg() {
+    std::cout << "Test: AudioStreamSample load_ogg (test_data/1.ogg)" << std::endl;
+
+    // Error path: a missing file reports ERR_FILE_NOT_FOUND.
+    AudioStreamSample missing;
+    if (missing.load_ogg(String("/tmp/godotpp_nonexistent_12345.ogg")) != ERR_FILE_NOT_FOUND) {
+        std::cerr << "FAIL: missing file should return ERR_FILE_NOT_FOUND" << std::endl;
+        exit(1);
+    }
+
+    // Load the real file.
+    AudioStreamSample sample;
+    if (sample.load_ogg(String(GODOTPP_TEST_DATA "/1.ogg")) != OK) {
+        std::cerr << "FAIL: load_ogg failed for " << GODOTPP_TEST_DATA "/1.ogg" << std::endl;
+        exit(1);
+    }
+
+    // 1.ogg is a mono 11025 Hz Vorbis stream of 2066735 frames.
+    CHECK(sample.get_mix_rate() == 11025, "sample rate");
+    CHECK(!sample.is_stereo(), "mono");
+    CHECK(sample.get_data().size() == 2066735, "sample count");
+    CHECK(APPROX_EQ(sample.get_length(), 187.459f, 0.01f), "length");
+
+    // The data has real content (not all zeros). Vorbis decoding can overshoot
+    // the nominal [-1, 1] range by a few percent, so allow a small tolerance
+    // (still catches gross errors like NaN or huge values).
+    bool any_nonzero = false;
+    bool in_range = true;
+    for (float v : sample.get_data()) {
+        if (v != 0.0f) {
+            any_nonzero = true;
+        }
+        if (v < -1.05f || v > 1.05f) {
+            in_range = false;
+        }
+    }
+    CHECK(any_nonzero, "data has non-zero content");
+    CHECK(in_range, "data within [-1.05, 1.05]");
+
     std::cout << "PASS" << std::endl;
 }
 
@@ -205,6 +250,7 @@ void test_audio_stream_player_3d() {
 
 int main() {
     test_audio_stream_sample_length();
+    test_audio_stream_sample_ogg();
     test_audio_server();
     test_audio_stream_player();
     test_audio_stream_player_3d();

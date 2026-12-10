@@ -13,13 +13,18 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 pkg_check_modules(LIBPNG REQUIRED libpng)
 
-# OpenAL (audio). The installed libopenal-dev is not present, only the runtime
-# library (libopenal.so.1), so find_library() can't find an unversioned symlink.
-# Fall back to the explicit runtime path when the normal search fails.
+# OpenAL (audio). The libopenal-dev package provides the unversioned
+# libopenal.so symlink and the <AL/al.h> / <AL/alc.h> headers.
 find_library(OPENAL_LIB NAMES OpenAL openal)
 if(NOT OPENAL_LIB)
     set(OPENAL_LIB "/usr/lib/x86_64-linux-gnu/libopenal.so.1")
 endif()
+
+# Ogg Vorbis (audio file loading). The libvorbis-dev package provides the
+# vorbisfile/vorbis/ogg libraries and headers.
+find_library(VORBISFILE_LIB NAMES vorbisfile)
+find_library(VORBIS_LIB NAMES vorbis)
+find_library(OGG_LIB NAMES ogg)
 
 # Bullet physics backend (libbullet-dev ships no CMake config file, so link the
 # library names directly: Dynamics pulls in Collision + LinearMath). Bullet's own
@@ -67,6 +72,7 @@ set(LIB_SOURCES
     src/render/gl3_renderer.cpp
     src/render/sdl_window.cpp
     src/audio/audio_server.cpp
+    src/audio/audio_stream_sample.cpp
     src/audio/audio_stream_player.cpp
     src/audio/audio_stream_player_3d.cpp
     src/engine.cpp
@@ -74,11 +80,11 @@ set(LIB_SOURCES
 
 # Create static library
 add_library(godotpp_static STATIC ${LIB_SOURCES})
-target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB})
+target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
 
 # Create shared library
 add_library(godotpp SHARED ${LIB_SOURCES})
-target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB})
+target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
 
 # Demo applications - a progression from simplest to most complex. Each needs
 # SDL2 + OpenGL at link time.
@@ -156,7 +162,8 @@ add_test(NAME TestVehicleBody COMMAND test_vehicle_body)
 
 # Audio (OpenAL-based AudioServer + AudioStreamSample + players).
 add_executable(test_audio tests/test_audio.cpp)
-target_link_libraries(test_audio godotpp_static ${OPENAL_LIB})
+target_link_libraries(test_audio godotpp_static ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
+target_compile_definitions(test_audio PRIVATE GODOTPP_TEST_DATA="${CMAKE_SOURCE_DIR}/test_data")
 add_test(NAME TestAudio COMMAND test_audio)
 
 add_executable(test_light tests/test_light.cpp)

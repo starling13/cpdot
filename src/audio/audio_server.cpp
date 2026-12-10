@@ -15,18 +15,31 @@ AudioServer* AudioServer::get_singleton() {
     return instance;
 }
 
-AudioServer::AudioServer() = default;
+AudioServer::AudioServer() {
+    // The singleton is intentionally never deleted (project convention), so
+    // register an atexit hook to release the OpenAL device at program exit.
+    std::atexit(&AudioServer::shutdown_static);
+}
 
 AudioServer::~AudioServer() {
     shutdown();
+}
+
+void AudioServer::shutdown_static() {
+    AudioServer* instance = get_singleton();
+    if (instance) {
+        instance->shutdown();
+    }
 }
 
 void AudioServer::initialize() {
     if (initialized_) {
         return;
     }
-    device_ = alcOpenDevice(nullptr, nullptr);
-    if (!device_ || alGetError() != AL_NO_ERROR) {
+    // Note: this libopenal build takes a single device name (null = default)
+    // and an attribute list (null = defaults), and reports errors per device.
+    device_ = alcOpenDevice(nullptr);
+    if (!device_ || alcGetError(device_) != ALC_NO_ERROR) {
         std::cerr << "AudioServer: failed to open an audio device." << std::endl;
         if (device_) {
             alcCloseDevice(device_);
@@ -34,8 +47,8 @@ void AudioServer::initialize() {
         }
         return;
     }
-    context_ = alcCreateContext(device_, 0);
-    if (!context_ || alGetError() != AL_NO_ERROR) {
+    context_ = alcCreateContext(device_, nullptr);
+    if (!context_ || alcGetError(device_) != ALC_NO_ERROR) {
         std::cerr << "AudioServer: failed to create an audio context." << std::endl;
         alcCloseDevice(device_);
         device_ = nullptr;
@@ -43,7 +56,7 @@ void AudioServer::initialize() {
     }
     alcMakeContextCurrent(context_);
     int rate = 0;
-    alcGetIntegerv(context_, ALC_MIX_RATE, &rate);
+    alcGetIntegerv(device_, ALC_FREQUENCY, 1, &rate);
     mix_rate_ = static_cast<float>(rate);
     initialized_ = true;
 }
@@ -89,7 +102,7 @@ void AudioServer::set_listener_position(const Vector3& p_position) {
     if (!initialized_) {
         return;
     }
-    alListener3f(0, AL_POSITION, p_position.x, p_position.y, p_position.z);
+    alListener3f(AL_POSITION, p_position.x, p_position.y, p_position.z);
 }
 
 void AudioServer::set_listener_orientation(const Vector3& p_forward, const Vector3& p_up) {
@@ -97,7 +110,7 @@ void AudioServer::set_listener_orientation(const Vector3& p_forward, const Vecto
         return;
     }
     const ALfloat values[6] = {p_forward.x, p_forward.y, p_forward.z, p_up.x, p_up.y, p_up.z};
-    alListenerfv(0, AL_ORIENTATION, values);
+    alListenerfv(AL_ORIENTATION, values);
 }
 
 AudioServer::Playback* AudioServer::create_playback(AudioStreamSample* p_sample, bool p_loop, float p_pitch_scale, bool p_is_3d) {
@@ -115,8 +128,8 @@ AudioServer::Playback* AudioServer::create_playback(AudioStreamSample* p_sample,
     pb->is_3d = p_is_3d;
     create_buffer(p_sample, pb->buffer);
     alGenSources(1, &pb->source);
-    alSourcei(pb->source, AL_BUFFER, pb->buffer);
-    alSourcei(pb->source, AL_PLAYMODE, p_loop ? AL_LOOP_FORWARD : AL_NORMAL);
+    alSourcei(pb->source, AL_BUFFER, static_cast<ALint>(pb->buffer));
+    alSourcei(pb->source, AL_LOOPING, p_loop ? AL_TRUE : AL_FALSE);
     alSourcef(pb->source, AL_PITCH, p_pitch_scale);
     apply_source_gain(pb);
     playbacks_.push_back(pb);
@@ -180,14 +193,17 @@ void AudioServer::seek(Playback* p_playback, float p_position) {
     if (!p_playback || !p_playback->source) {
         return;
     }
-    alSourcei(p_playback->source, AL_POSITION, static_cast<ALint>(p_position));
+    // Position in seconds -> sample offset.
+    alSourcei(p_playback->source, AL_SAMPLE_OFFSET, static_cast<ALint>(p_position * mix_rate_));
 }
 
 float AudioServer::get_playback_position(Playback* p_playback) const {
     if (!p_playback || !p_playback->source) {
         return 0.0f;
     }
-    return static_cast<float>(alGetSourcei(p_playback->source, AL_POSITION));
+    ALint offset = 0;
+    alGetSourcei(p_playback->source, AL_SAMPLE_OFFSET, &offset);
+    return static_cast<float>(offset) / mix_rate_;
 }
 
 bool AudioServer::is_playing(Playback* p_playback) const {
@@ -219,7 +235,7 @@ void AudioServer::set_loop(Playback* p_playback, bool p_loop) {
         return;
     }
     p_playback->loop = p_loop;
-    alSourcei(p_playback->source, AL_PLAYMODE, p_loop ? AL_LOOP_FORWARD : AL_NORMAL);
+    alSourcei(p_playback->source, AL_LOOPING, p_loop ? AL_TRUE : AL_FALSE);
 }
 
 void AudioServer::update_position(Playback* p_playback, const Vector3& p_position) {
@@ -238,15 +254,29 @@ void AudioServer::apply_source_gain(Playback* p_playback) {
     alSourcef(p_playback->source, AL_GAIN, master * player);
 }
 
-void AudioServer::create_buffer(AudioStreamSample* p_sample, ALint& p_buffer) {
+void AudioServer::create_buffer(AudioStreamSample* p_sample, ALuint& p_buffer) {
     alGenBuffers(1, &p_buffer);
     const std::vector<float>& data = p_sample->get_data();
     if (data.empty()) {
         return;
     }
-    const int channels = p_sample->is_stereo() ? AL_STEREO : AL_MONO;
+    const bool stereo = p_sample->is_stereo();
+    const int channels = stereo ? 2 : 1;
     const int frames = static_cast<int>(data.size()) / channels;
-    alBufferData(p_buffer, AL_FLOAT, channels, frames, data.data());
+    // This libopenal build only supports 8/16-bit buffer formats (no float),
+    // so convert the 32-bit float data to 16-bit before upload.
+    std::vector<short> samples(data.size());
+    for (size_t i = 0; i < data.size(); ++i) {
+        float v = data[i];
+        if (v > 1.0f) {
+            v = 1.0f;
+        } else if (v < -1.0f) {
+            v = -1.0f;
+        }
+        samples[i] = static_cast<short>(v * 32767.0f);
+    }
+    alBufferData(p_buffer, stereo ? AL_FORMAT_STEREO16 : AL_FORMAT_MONO16,
+                 samples.data(), frames, p_sample->get_mix_rate());
 }
 
 } // namespace godot
