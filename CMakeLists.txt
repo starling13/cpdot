@@ -13,6 +13,9 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED sdl2)
 pkg_check_modules(LIBPNG REQUIRED libpng)
 
+# FreeType (fonts). Backs DynamicFont's TTF loading / rasterization.
+pkg_check_modules(FREETYPE REQUIRED freetype2)
+
 # OpenAL (audio). The libopenal-dev package provides the unversioned
 # libopenal.so symlink and the <AL/al.h> / <AL/alc.h> headers.
 find_library(OPENAL_LIB NAMES OpenAL openal)
@@ -37,6 +40,7 @@ include_directories(/usr/include/bullet)
 include_directories(${OPENGL_INCLUDE_DIR})
 include_directories(${SDL2_INCLUDE_DIRS})
 include_directories(${LIBPNG_INCLUDE_DIRS})
+include_directories(${FREETYPE_INCLUDE_DIRS})
 
 # Library sources
 set(LIB_SOURCES
@@ -65,6 +69,11 @@ set(LIB_SOURCES
     src/scene/light.cpp
     src/scene/image.cpp
     src/scene/texture.cpp
+    src/scene/canvas_item.cpp
+    src/scene/control.cpp
+    src/scene/label.cpp
+    src/scene/dynamic_font.cpp
+    src/scene/dynamic_font_data.cpp
     src/io/obj_loader.cpp
     src/render/renderer.cpp
     src/render/gl_renderer_base.cpp
@@ -80,11 +89,11 @@ set(LIB_SOURCES
 
 # Create static library
 add_library(godotpp_static STATIC ${LIB_SOURCES})
-target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
+target_link_libraries(godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${FREETYPE_LIBRARIES} ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
 
 # Create shared library
 add_library(godotpp SHARED ${LIB_SOURCES})
-target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
+target_link_libraries(godotpp ${BULLET_LIBRARIES} ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${LIBPNG_LIBRARIES} ${FREETYPE_LIBRARIES} ${OPENAL_LIB} ${VORBISFILE_LIB} ${VORBIS_LIB} ${OGG_LIB})
 
 # Demo applications - a progression from simplest to most complex. Each needs
 # SDL2 + OpenGL at link time.
@@ -118,6 +127,12 @@ target_link_libraries(demo_06_gta godotpp_static ${BULLET_LIBRARIES} ${SDL2_LIBR
 # 07: sound - OpenAL AudioServer + AudioStreamSample + players.
 add_executable(demo_07_sound demo/07_sound.cpp)
 target_link_libraries(demo_07_sound godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${OPENAL_LIB})
+
+# 08: Label / Control (CanvasItem -> Control -> Label). The canvas is API-only:
+# the Control and Label are added to the scene tree but not rendered. Links
+# FreeType because the demo uses a TTF-backed DynamicFont.
+add_executable(demo_08_label demo/08_label.cpp)
+target_link_libraries(demo_08_label godotpp_static ${SDL2_LIBRARIES} ${OPENGL_LIBRARIES} ${FREETYPE_LIBRARIES})
 
 # OBJ/MTL import demo: renders the biplane hull from test_data/i15.obj with its
 # imported material + SPAIN1.png texture (path overridable via argv[1]).
@@ -217,3 +232,10 @@ add_test(NAME TestContainers COMMAND test_containers)
 add_executable(test_material tests/test_material.cpp)
 target_link_libraries(test_material godotpp_static)
 add_test(NAME TestMaterial COMMAND test_material)
+
+# Scene: CanvasItem -> Control -> Label (API-only canvas). Links FreeType
+# because the static library's DynamicFont symbols need it at final link.
+add_executable(test_canvas tests/test_canvas.cpp)
+target_link_libraries(test_canvas godotpp_static ${FREETYPE_LIBRARIES})
+target_compile_definitions(test_canvas PRIVATE GODOTPP_TEST_DATA="${CMAKE_SOURCE_DIR}/test_data")
+add_test(NAME TestCanvas COMMAND test_canvas)

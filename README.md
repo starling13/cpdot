@@ -137,13 +137,15 @@ Layers:
 | `demo_04_fps`           | First-person navigation: `KinematicBody` capsule player, attached camera, mouse look + WASD, walled textured room, dynamic objects. |
 | `demo_05_flight_sim`    | Flight simulator: FPV camera, mouse look, a `KinematicBody` with adjustable speed (throttle + strafe) over a city of boxes. |
 | `demo_06_gta`           | GTA-style: top-down perspective camera, box buildings, roads, and a `VehicleBody` car with four wheels (engine force, braking, steering). |
+| `demo_07_sound`         | Sound: an OpenAL-based `AudioServer`, `AudioStreamSample`/`AudioStreamPlayer` (non-positional) and `AudioStreamPlayer3D` (positional); a looping tone plays on start, Space plays a one-shot tone. |
+| `demo_08_label`         | Label / Control: a `Control` panel with a `Label` child using a TTF-based `DynamicFont` (metrics, alignment, autowrap); the canvas is API-only. |
 | `obj_demo`              | OBJ/MTL import: renders the i15 biplane hull from `test_data/i15.obj` with its imported MTL material + SPAIN1.png texture (path overridable via argv[1]). |
 
 ## Build & Run
 
 ```sh
 cmake -S . -B build && cmake --build build -j
-cd build && ctest --output-on-failure     # 19 suites
+cd build && ctest --output-on-failure     # 20 suites
 
 DISPLAY=:0 ./build/demo_01_minimal        # minimal (engine init, close window)
 DISPLAY=:0 ./build/demo_02_minimal_scene  # minimal scene (plane, ball, spotlight)
@@ -151,6 +153,8 @@ DISPLAY=:0 ./build/demo_03_physics        # physics (boxes + balls)
 DISPLAY=:0 ./build/demo_04_fps            # first-person navigation
 DISPLAY=:0 ./build/demo_05_flight_sim     # flight simulator (FPV)
 DISPLAY=:0 ./build/demo_06_gta            # GTA-style (VehicleBody car)
+DISPLAY=:0 ./build/demo_07_sound          # sound (OpenAL)
+DISPLAY=:0 ./build/demo_08_label [font.ttf]  # label / control (TTF font; default: test_data/DejaVuSerif-Bold.ttf)
 DISPLAY=:0 ./build/obj_demo [model.obj]   # OBJ import (default: test_data/i15.obj)
 ```
 
@@ -159,15 +163,17 @@ manually — `-lBulletDynamics -lBulletCollision -lLinearMath`, with
 `/usr/include/bullet` added to the include path because Bullet's own headers
 use relative includes) and `libopenal-dev` (provides the `<AL/al.h>` /
 `<AL/alc.h>` headers and `libopenal.so` that the audio server uses).
+`libfreetype-dev` backs the TTF font loading / rasterization in `DynamicFont`.
 
 ## Testing
 
-Nineteen CTest suites, all green as of the current stage:
+Twenty CTest suites, all green as of the current stage:
 
 `TestNode`, `TestSpatial`, `TestMath`, `TestMesh`, `TestCamera`,
 `TestRenderer`, `TestPhysics`, `TestVehicleBody`, `TestAudio`,
 `TestLight`, `TestTexture`, `TestEngine`, `TestArrayMesh`, `TestObjLoader`,
-`TestString`, `TestVariant`, `TestColor`, `TestContainers`, `TestMaterial`.
+`TestString`, `TestVariant`, `TestColor`, `TestContainers`, `TestMaterial`,
+`TestCanvas`.
 
 They cover the math-core conventions (YXZ Euler, column Basis ctor, `look_at`),
 the physics hierarchy and contact probes, the `VehicleBody` raycast-vehicle
@@ -179,7 +185,10 @@ biplane hull in `test_data/` (per-surface vertex/index counts, MTL->Material
 mapping, PNG decode) plus synthetic error paths. The core-type suites cover
 `String`, `Variant` (including object reference counting), `Color` (including
 HSV), the `List`/`Set`/`Dictionary` containers, and `Material` (properties and
-flags).
+flags). The canvas suite covers `CanvasItem`, `Control` (anchors, margins,
+theme overrides, focus) and `Label` (text, alignment, line counting), plus a
+TTF-based `DynamicFont` (FreeType): ascent/descent/height, per-character and
+string sizes, word wrap, glyph textures, outlines and available characters.
 
 ## Status
 

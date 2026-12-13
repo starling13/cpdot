@@ -54,6 +54,9 @@ public:
     float dot(const Vector2& v) const { return x * v.x + y * v.y; }
     float cross(const Vector2& v) const { return x * v.y - y * v.x; }
     Vector2 abs() const { return Vector2(x < 0 ? -x : x, y < 0 ? -y : y); }
+    // Component-wise min/max with another vector (Godot's Vector2.min / .max)
+    Vector2 min(const Vector2& v) const { return Vector2(x < v.x ? x : v.x, y < v.y ? y : v.y); }
+    Vector2 max(const Vector2& v) const { return Vector2(x > v.x ? x : v.x, y > v.y ? y : v.y); }
     Vector2 slide(const Vector2& normal) const { return *this - normal * normal.dot(*this); }
     Vector2 project(const Vector2& v) const { return v * v.dot(*this) / v.length_squared(); }
     Vector2 rotated(float angle) const {
@@ -755,6 +758,233 @@ public:
 
     Vector3 position;
     Vector3 size;
+};
+
+// Rect2 - 2D rectangle (Godot 3.6: core/rect2.h). A rectangle defined by a
+// position (top-left corner) and a size. The 3D counterpart is AABB.
+class Rect2 {
+public:
+    // Constructors
+    constexpr Rect2() : position(Vector2()), size(Vector2()) {}
+    constexpr Rect2(const Vector2& p_position, const Vector2& p_size)
+        : position(p_position), size(p_size) {}
+
+    // Properties (Godot's 'position', 'size' and the computed 'end')
+    void set_position(const Vector2& p_value) { position = p_value; }
+    Vector2 get_position() const { return position; }
+
+    void set_size(const Vector2& p_value) { size = p_value; }
+    Vector2 get_size() const { return size; }
+
+    void set_end(const Vector2& p_value) { size = p_value - position; }
+    Vector2 get_end() const { return position + size; }
+
+    // Returns a copy with equivalent position and size, modified so that the
+    // most-negative corner is the origin and the size is positive.
+    Rect2 abs() const {
+        Vector2 min_corner = position.min(get_end());
+        Vector2 max_corner = position.max(get_end());
+        return Rect2(min_corner, max_corner - min_corner);
+    }
+
+    // Returns a copy of this rect clipped by another rect.
+    Rect2 clip(const Rect2& p_with) const {
+        Vector2 min_corner = position.max(p_with.position);
+        Vector2 max_corner = get_end().min(p_with.get_end());
+        Vector2 size = max_corner - min_corner;
+        if (size.x < 0.0f || size.y < 0.0f) {
+            return Rect2(); // no overlap
+        }
+        return Rect2(min_corner, size);
+    }
+
+    // Returns true if this rect completely encloses another one.
+    bool encloses(const Rect2& p_with) const {
+        return has_point(p_with.position) && has_point(p_with.get_end());
+    }
+
+    // Returns a copy of this rect expanded to include a given point.
+    Rect2 expand(const Vector2& p_to_point) const {
+        Vector2 min_corner = position.min(p_to_point);
+        Vector2 max_corner = get_end().max(p_to_point);
+        return Rect2(min_corner, max_corner - min_corner);
+    }
+
+    // Returns the area of the rect.
+    float get_area() const { return size.x * size.y; }
+
+    // Returns the center: position + size / 2.
+    Vector2 get_center() const { return position + size * 0.5f; }
+
+    // Returns a copy grown by the given amount towards all sides.
+    Rect2 grow(float p_by) const {
+        return Rect2(position - Vector2(p_by, p_by), size + Vector2(p_by * 2.0f, p_by * 2.0f));
+    }
+
+    // Returns a copy grown by the given amounts towards each side.
+    Rect2 grow_individual(float p_left, float p_top, float p_right, float p_bottom) const {
+        return Rect2(position - Vector2(p_left, p_top), size + Vector2(p_left + p_right, p_top + p_bottom));
+    }
+
+    // Returns a copy grown by the given amount on the given margin side(s).
+    // p_margin is a bitfield: 1 = left, 2 = top, 4 = right, 8 = bottom.
+    Rect2 grow_margin(int p_margin, float p_by) const {
+        return grow_individual(p_margin & 1 ? p_by : 0.0f, p_margin & 2 ? p_by : 0.0f,
+                               p_margin & 4 ? p_by : 0.0f, p_margin & 8 ? p_by : 0.0f);
+    }
+
+    // True if the rect is flat or empty (zero area).
+    bool has_no_area() const { return get_area() == 0.0f; }
+
+    // Returns true if the rect contains a point.
+    bool has_point(const Vector2& p_point) const {
+        return position.x <= p_point.x && position.y <= p_point.y &&
+               get_end().x >= p_point.x && get_end().y >= p_point.y;
+    }
+
+    // Returns true if the rect overlaps with another.
+    bool intersects(const Rect2& p_with, bool p_include_borders = false) const {
+        if (!p_include_borders) {
+            return !(p_with.position.x >= get_end().x || p_with.get_end().x <= position.x ||
+                     p_with.position.y >= get_end().y || p_with.get_end().y <= position.y);
+        }
+        return !(p_with.position.x > get_end().x || p_with.get_end().x < position.x ||
+                 p_with.position.y > get_end().y || p_with.get_end().y < position.y);
+    }
+
+    // Returns true if approximately equal (per-component epsilon comparison).
+    bool is_equal_approx(const Rect2& p_rect, float p_epsilon = 0.0001f) const {
+        return std::abs(position.x - p_rect.position.x) < p_epsilon &&
+               std::abs(position.y - p_rect.position.y) < p_epsilon &&
+               std::abs(size.x - p_rect.size.x) < p_epsilon &&
+               std::abs(size.y - p_rect.size.y) < p_epsilon;
+    }
+
+    // Returns a larger rect that contains both this and the other.
+    Rect2 merge(const Rect2& p_with) const {
+        return expand(p_with.position).expand(p_with.get_end());
+    }
+
+    bool operator==(const Rect2& p_other) const { return position == p_other.position && size == p_other.size; }
+    bool operator!=(const Rect2& p_other) const { return !(*this == p_other); }
+
+    Vector2 position;
+    Vector2 size;
+};
+
+// Transform2D - 2D transform (Godot 3.6: core/transform2d.h). A 2D affine
+// transform made of a basis (the x and y columns) and an origin.
+class Transform2D {
+public:
+    // Constructors
+    Transform2D() : origin(Vector2()), x(Vector2(1, 0)), y(Vector2(0, 1)) {}
+    Transform2D(const Transform2D& p_from) : origin(p_from.origin), x(p_from.x), y(p_from.y) {}
+
+    // Properties (Godot's 'origin', 'x' and 'y')
+    void set_origin(const Vector2& p_value) { origin = p_value; }
+    Vector2 get_origin() const { return origin; }
+
+    void set_x(const Vector2& p_value) { x = p_value; }
+    Vector2 get_x() const { return x; }
+
+    void set_y(const Vector2& p_value) { y = p_value; }
+    Vector2 get_y() const { return y; }
+
+    // Returns the inverse of this transform (for non-singular transforms).
+    Transform2D affine_inverse() const {
+        float det = determinant();
+        if (std::abs(det) < CMP_EPSILON) {
+            return Transform2D();
+        }
+        Transform2D t;
+        t.x = Vector2(y.y / det, -x.y / det);
+        t.y = Vector2(-y.x / det, x.x / det);
+        t.origin = t.x * -origin.x + t.y * -origin.y;
+        return t;
+    }
+
+    // Applies the basis (no translation) to a point.
+    Vector2 basis_xform(const Vector2& p_v) const { return x * p_v.x + y * p_v.y; }
+
+    // Returns the determinant of the basis (x.cross(y)).
+    float determinant() const { return x.cross(y); }
+
+    // Returns the rotation angle (radians) of this transform.
+    float get_rotation() const { return std::atan2(x.y, x.x); }
+
+    // Returns the scale of this transform (length of x and y).
+    Vector2 get_scale() const { return Vector2(x.length(), y.length()); }
+
+    // Returns the transform interpolated between this and another.
+    Transform2D interpolate_with(const Transform2D& p_transform, float p_weight) const {
+        Transform2D t;
+        t.x = Vector2::lerp(x, p_transform.x, p_weight);
+        t.y = Vector2::lerp(y, p_transform.y, p_weight);
+        t.origin = Vector2::lerp(origin, p_transform.origin, p_weight);
+        return t;
+    }
+
+    // Returns the inverse of this transform.
+    Transform2D inverse() const { return affine_inverse(); }
+
+    // Returns true if approximately equal (per-component epsilon comparison).
+    bool is_equal_approx(const Transform2D& p_transform, float p_epsilon = 0.0001f) const {
+        return std::abs(origin.x - p_transform.origin.x) < p_epsilon &&
+               std::abs(origin.y - p_transform.origin.y) < p_epsilon &&
+               std::abs(x.x - p_transform.x.x) < p_epsilon &&
+               std::abs(x.y - p_transform.x.y) < p_epsilon &&
+               std::abs(y.x - p_transform.y.x) < p_epsilon &&
+               std::abs(y.y - p_transform.y.y) < p_epsilon;
+    }
+
+    // Orthonormalizes the basis (removes shear and normalizes the axes),
+    // preserving the origin.
+    void orthonormalized() {
+        float det = determinant();
+        if (std::abs(det) < CMP_EPSILON) {
+            x = Vector2(1, 0);
+            y = Vector2(0, 1);
+            return;
+        }
+        x = x.normalized();
+        y = y.normalized();
+        if (x.cross(y) < 0.0f) {
+            y = -y;
+        }
+    }
+
+    // Returns a copy of this transform rotated by the given angle (radians).
+    Transform2D rotated(float p_angle) const {
+        Transform2D t = *this;
+        t.x = x.rotated(p_angle);
+        t.y = y.rotated(p_angle);
+        return t;
+    }
+
+    // Returns a copy of this transform scaled by the given scale.
+    Transform2D scaled(const Vector2& p_scale) const {
+        Transform2D t = *this;
+        t.x = x * p_scale.x;
+        t.y = y * p_scale.y;
+        return t;
+    }
+
+    // Returns a copy of this transform translated by the given offset.
+    Transform2D translated(const Vector2& p_offset) const {
+        Transform2D t = *this;
+        t.origin = origin + p_offset;
+        return t;
+    }
+
+    // Transforms a point by this transform (basis + origin).
+    Vector2 xform(const Vector2& p_v) const { return basis_xform(p_v) + origin; }
+
+    // Transforms a point by the inverse of this transform.
+    Vector2 xform_inv(const Vector2& p_v) const { return affine_inverse().xform(p_v); }
+
+    Vector2 origin;
+    Vector2 x;
+    Vector2 y;
 };
 
 } // namespace godot
