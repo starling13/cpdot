@@ -1,0 +1,6158 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>GodotPP — API Reference</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+    /* CSS for syntax highlighting */
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+  <link rel="stylesheet" href="docs/api.css" />
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">GodotPP — API Reference</h1>
+</header>
+<h1 id="godotpp-api-reference">GodotPP — API Reference</h1>
+<p>A C++11 micro-engine that mirrors the <strong>Godot 3.6</strong>
+class hierarchy, naming, property defaults and behavior. Everything
+lives in the <code>godot</code> namespace and is declared in
+<code>include/godotpp/</code>. This document is the complete public API
+reference, organized by module.</p>
+<blockquote>
+<p><strong>Source of truth for Godot parity:</strong> the local Godot
+3.6 docs at <code>~/SKILLS/godot-docs-html-3.6</code> (offline). Where a
+property has a Godot 3.6 name or default, it is noted in the
+<em>Godot</em> column.</p>
+</blockquote>
+<h2 id="how-to-use">How to use</h2>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;godotpp/engine.hpp&quot;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;godotpp/scene/node.hpp&quot;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;godotpp/scene/spatial.hpp&quot;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;godotpp/scene/mesh_instance.hpp&quot;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;godotpp/scene/primitive_mesh.hpp&quot;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&quot;godotpp/scene/material.hpp&quot;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">using</span> <span class="kw">namespace</span> godot<span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> main<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    Engine engine<span class="op">;</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    engine<span class="op">.</span>set_window_title<span class="op">(</span><span class="st">&quot;Hello&quot;</span><span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    engine<span class="op">.</span>set_window_size<span class="op">(</span><span class="dv">1280</span><span class="op">,</span> <span class="dv">720</span><span class="op">);</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Build the scene tree.</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    Node<span class="op">*</span> root <span class="op">=</span> <span class="kw">new</span> Node<span class="op">();</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    root<span class="op">-&gt;</span>set_name<span class="op">(</span><span class="st">&quot;Root&quot;</span><span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>    MeshInstance<span class="op">*</span> ball <span class="op">=</span> <span class="kw">new</span> MeshInstance<span class="op">();</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    ball<span class="op">-&gt;</span>set_name<span class="op">(</span><span class="st">&quot;Ball&quot;</span><span class="op">);</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    Ref<span class="op">&lt;</span>SphereMesh<span class="op">&gt;</span> mesh<span class="op">(</span><span class="kw">new</span> SphereMesh<span class="op">());</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    mesh<span class="op">-&gt;</span>set_radius<span class="op">(</span><span class="fl">1.0</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    ball<span class="op">-&gt;</span>set_mesh<span class="op">(</span>mesh<span class="op">);</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    ball<span class="op">-&gt;</span>set_position<span class="op">(</span>Vector3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">));</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    root<span class="op">-&gt;</span>add_child<span class="op">(</span>ball<span class="op">);</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>    engine<span class="op">.</span>set_root<span class="op">(</span>root<span class="op">);</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>    engine<span class="op">.</span>run<span class="op">();</span>   <span class="co">// blocks until the window is closed</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h3 id="include-map">Include map</h3>
+<table>
+<colgroup>
+<col style="width: 47%" />
+<col style="width: 52%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Module</th>
+<th>Headers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Core</td>
+<td><code>core/object.hpp</code>, <code>core/refcounted.hpp</code>,
+<code>core/math.hpp</code>, <code>core/color.hpp</code>,
+<code>core/error.hpp</code></td>
+</tr>
+<tr class="even">
+<td>Containers</td>
+<td><code>containers/string.hpp</code>,
+<code>containers/variant.hpp</code>, <code>containers/list.hpp</code>,
+<code>containers/set.hpp</code>,
+<code>containers/dictionary.hpp</code></td>
+</tr>
+<tr class="odd">
+<td>Scene (resources)</td>
+<td><code>scene/resource.hpp</code>, <code>scene/mesh.hpp</code>,
+<code>scene/material.hpp</code>, <code>scene/image.hpp</code>,
+<code>scene/texture.hpp</code>, <code>scene/primitive_mesh.hpp</code>,
+<code>scene/array_mesh.hpp</code></td>
+</tr>
+<tr class="even">
+<td>Scene (nodes)</td>
+<td><code>scene/node.hpp</code>, <code>scene/spatial.hpp</code>,
+<code>scene/camera.hpp</code>, <code>scene/light.hpp</code>,
+<code>scene/mesh_instance.hpp</code>, <code>scene/lod.hpp</code>,
+<code>scene/viewport.hpp</code></td>
+</tr>
+<tr class="odd">
+<td>Physics</td>
+<td><code>physics/shape.hpp</code>,
+<code>physics/collision_object.hpp</code>,
+<code>physics/collision_shape.hpp</code>,
+<code>physics/physics_body.hpp</code>,
+<code>physics/rigid_body.hpp</code>,
+<code>physics/static_body.hpp</code>,
+<code>physics/kinematic_body.hpp</code>,
+<code>physics/vehicle_body.hpp</code>,
+<code>physics/wheel_setup.hpp</code>,
+<code>physics/physics_server.hpp</code></td>
+</tr>
+<tr class="even">
+<td>Render</td>
+<td><code>render/renderer.hpp</code>,
+<code>render/gl_renderer_base.hpp</code>,
+<code>render/gl2_renderer.hpp</code>,
+<code>render/gl3_renderer.hpp</code>,
+<code>render/sdl_window.hpp</code></td>
+</tr>
+<tr class="odd">
+<td>Audio</td>
+<td><code>audio/audio_server.hpp</code>,
+<code>audio/audio_stream.hpp</code>,
+<code>audio/audio_stream_sample.hpp</code>,
+<code>audio/audio_stream_player.hpp</code>,
+<code>audio/audio_stream_player_3d.hpp</code></td>
+</tr>
+<tr class="even">
+<td>IO</td>
+<td><code>io/obj_loader.hpp</code></td>
+</tr>
+<tr class="odd">
+<td>Engine</td>
+<td><code>engine.hpp</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="class-hierarchy">Class hierarchy</h2>
+<pre><code>Object                      refcount machinery, class name, instance id
+  RefCounted                reference-counted base
+    Resource                named resource
+      Mesh                  vertex/normal/index arrays + version counter
+        BoxMesh / SphereMesh / PlaneMesh
+        CapsuleMesh / CylinderMesh / TorusMesh
+        ArrayMesh           surfaces built from attribute arrays
+      Material              albedo + PBR factors + flags
+      Image                 CPU RGBA (programmatic pixel access, load_png)
+      Texture               wraps a Ref&lt;Image&gt;
+        ImageTexture        create() / set_data()
+      Shape                 collision shapes (shareable resources)
+        BoxShape / SphereShape / CapsuleShape / CylinderShape
+      AudioStream           base audio stream
+        AudioStreamSample   32-bit float PCM
+    Node                    tree-owned: parent/children, name, groups
+      Spatial               Transform3D = Basis + origin
+        MeshInstance        Ref&lt;Mesh&gt; + Ref&lt;Material&gt; + Ref&lt;Texture&gt;
+        Camera              fov / near / far -&gt; view + projection
+        Light               DirectionalLight / OmniLight / Spotlight
+        LOD                 child-band level switching (hysteresis)
+        CollisionObject     collision_layer / collision_mask, shape owners
+          CollisionShape    holds a Shape resource + disabled flag
+          PhysicsBody       RigidBody / StaticBody / KinematicBody
+            RigidBody
+            StaticBody
+            KinematicBody
+            VehicleBody     RigidBody with wheels (raycast-vehicle)
+  SceneTree                 manages the active scene (singleton)
+  Viewport                  renders its subtree through a Renderer</code></pre>
+<p><code>Renderer</code> and <code>Engine</code> are standalone (not
+part of the <code>Object</code> tree). <code>Ref&lt;T&gt;</code> is the
+smart reference (Godot’s <code>Ref</code>): <code>get_ptr()</code>,
+<code>operator-&gt;/*</code>, <code>is_null()</code>.
+<code>math.hpp</code> provides <code>Vector2/3</code>,
+<code>Color</code>, <code>Basis</code>, <code>Transform3D</code>,
+<code>AABB</code> and a <code>Matrix</code> with
+<code>perspective()</code> / <code>ortho()</code>.
+<code>ObjLoader</code> is a static utility, not an Object.</p>
+<hr />
+<h1 id="core">Core</h1>
+<h2 id="object"><code>Object</code></h2>
+<p>Root class for all engine objects. Like Godot 3.x, the
+reference-counting machinery lives here; only <code>RefCounted</code>
+subclasses are deleted at refcount zero. Plain <code>Object</code>
+(e.g. <code>Node</code>) is owned by its parent / scene tree, keeping
+<code>queue_free()</code> safe from double frees.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>String get_class_name() const</code></td>
+<td>Class name for type identification (overridden by each derived
+class).</td>
+</tr>
+<tr class="even">
+<td><code>static uint64_t get_next_instance_id()</code></td>
+<td>Next unique instance id (starts at 1).</td>
+</tr>
+<tr class="odd">
+<td><code>uint64_t get_instance_id() const</code></td>
+<td>This object’s unique instance id.</td>
+</tr>
+<tr class="even">
+<td><code>bool is_class(const String&amp; p_class) const</code></td>
+<td>Type check against a class name.</td>
+</tr>
+<tr class="odd">
+<td><code>void ref()</code> / <code>void unref()</code></td>
+<td>Increment / decrement reference count.</td>
+</tr>
+<tr class="even">
+<td><code>int get_reference_count() const</code></td>
+<td>Current reference count.</td>
+</tr>
+</tbody>
+</table>
+<p>Copy is deleted; move is not provided.</p>
+<h2 id="refcounted"><code>RefCounted</code></h2>
+<p>Reference-counted base. Enabling the refcount here is what makes
+<code>unref()</code> delete the instance at zero.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_weak_ref_counted(bool p_enable)</code></td>
+<td>Weak-ref tracking (simplified Godot weakref).</td>
+</tr>
+<tr class="even">
+<td><code>bool is_weak_ref_counted() const</code></td>
+<td>Whether weak-ref tracking is enabled.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reft"><code>Ref&lt;T&gt;</code></h2>
+<p>Smart pointer for reference-counted objects (Godot’s
+<code>Ref&lt;T&gt;</code>). Copying increments the count;
+destructing/<code>clear()</code> decrements it.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Ref()</code></td>
+<td>Null reference.</td>
+</tr>
+<tr class="even">
+<td><code>explicit Ref(T* p_ptr)</code></td>
+<td>Wrap a raw pointer (refs it).</td>
+</tr>
+<tr class="odd">
+<td><code>Ref(const Ref&lt;U&gt;&amp;)</code></td>
+<td>Converting ctor: <code>Ref&lt;BoxMesh&gt;</code> →
+<code>Ref&lt;Mesh&gt;</code> (derived → base).</td>
+</tr>
+<tr class="even">
+<td><code>Ref(Ref&amp;&amp;)</code> /
+<code>Ref&amp; operator=(Ref&amp;&amp;)</code></td>
+<td>Move (no refcount change).</td>
+</tr>
+<tr class="odd">
+<td><code>Ref&amp; operator=(const Ref&amp;)</code></td>
+<td>Copy assign (ref/unref).</td>
+</tr>
+<tr class="even">
+<td><code>Ref&amp; operator=(T* p_ptr)</code></td>
+<td>Assign raw pointer.</td>
+</tr>
+<tr class="odd">
+<td><code>T&amp; operator*() const</code> /
+<code>T* operator-&gt;() const</code></td>
+<td>Deref / arrow.</td>
+</tr>
+<tr class="even">
+<td><code>T* get_ptr() const</code></td>
+<td>Raw pointer (null if empty).</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_null() const</code></td>
+<td>Null check.</td>
+</tr>
+<tr class="even">
+<td><code>explicit operator bool() const</code></td>
+<td>Truthiness.</td>
+</tr>
+<tr class="odd">
+<td><code>void clear()</code></td>
+<td>Release and null.</td>
+</tr>
+<tr class="even">
+<td><code>int get_reference_count() const</code></td>
+<td>Underlying object’s refcount (0 if null).</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>operator!=</code></td>
+<td>Compare against <code>Ref</code> or raw pointer.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="error"><code>Error</code></h2>
+<p>Error codes matching Godot’s convention. Use
+<code>error_string()</code> for a human-readable name.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Value</th>
+<th>Name</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>OK</code> = 0</td>
+<td>OK</td>
+</tr>
+<tr class="even">
+<td><code>ERR_UNAVAILABLE</code> = 1</td>
+<td>Unavailable</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_UNCONFIGURED</code> = 2</td>
+<td>Unconfigured</td>
+</tr>
+<tr class="even">
+<td><code>ERR_UNAUTHORIZED</code> = 3</td>
+<td>Unauthorized</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_PARAMETER_RANGE_ERROR</code> = 4</td>
+<td>Parameter range error</td>
+</tr>
+<tr class="even">
+<td><code>ERR_OUT_OF_MEMORY</code> = 5</td>
+<td>Out of memory</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_FILE_NOT_FOUND</code> = 6</td>
+<td>File not found</td>
+</tr>
+<tr class="even">
+<td><code>ERR_FILE_BAD_DRIVE</code> = 7</td>
+<td>File bad drive</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_FILE_BAD_PATH</code> = 8</td>
+<td>File bad path</td>
+</tr>
+<tr class="even">
+<td><code>ERR_FILE_NO_PERMISSION</code> = 9</td>
+<td>File no permission</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_FILE_ALREADY_IN_USE</code> = 10</td>
+<td>File already in use</td>
+</tr>
+<tr class="even">
+<td><code>ERR_CANT_OPEN</code> = 11</td>
+<td>Can’t open</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_CANT_WRITE</code> = 12</td>
+<td>Can’t write</td>
+</tr>
+<tr class="even">
+<td><code>ERR_CANT_READ</code> = 13</td>
+<td>Can’t read</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_LOCKED</code> = 14</td>
+<td>Locked</td>
+</tr>
+<tr class="even">
+<td><code>ERR_TIMEOUT</code> = 15</td>
+<td>Timeout</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_CANT_CREATE</code> = 16</td>
+<td>Can’t create</td>
+</tr>
+<tr class="even">
+<td><code>ERR_ALREADY_EXISTS</code> = 17</td>
+<td>Already exists</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_INVALID_DATA</code> = 18</td>
+<td>Invalid data</td>
+</tr>
+<tr class="even">
+<td><code>ERR_DOES_NOT_EXIST</code> = 19</td>
+<td>Does not exist</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_COMPILATION_FAILED</code> = 20</td>
+<td>Compilation failed</td>
+</tr>
+<tr class="even">
+<td><code>ERR_LINK_FAILED</code> = 21</td>
+<td>Link failed</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_SCRIPT_FAILED</code> = 22</td>
+<td>Script failed</td>
+</tr>
+<tr class="even">
+<td><code>ERR_CYCLIC_LINK</code> = 23</td>
+<td>Cyclic link</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_SIMULATION_FAILED</code> = 24</td>
+<td>Simulation failed</td>
+</tr>
+<tr class="even">
+<td><code>ERR_NOT_FOUND</code> = 25</td>
+<td>Not found</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_ALREADY_IN_USE</code> = 26</td>
+<td>Already in use</td>
+</tr>
+<tr class="even">
+<td><code>ERR_METHOD_NOT_FOUND</code> = 27</td>
+<td>Method not found</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_LINKED_OBJECT_FAILED</code> = 28</td>
+<td>Linked object failed</td>
+</tr>
+<tr class="even">
+<td><code>ERR_INVALID_PARAMETER</code> = 29</td>
+<td>Invalid parameter</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_ALREADY_REFCOUNTED</code> = 30</td>
+<td>Already refcounted</td>
+</tr>
+<tr class="even">
+<td><code>ERR_INVALID_OPERATION</code> = 31</td>
+<td>Invalid operation</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_NO_RESOURCES</code> = 32</td>
+<td>No resources</td>
+</tr>
+<tr class="even">
+<td><code>ERR_NOT_SUPPORTED</code> = 33</td>
+<td>Not supported</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_OUT_OF_ORDER</code> = 34</td>
+<td>Out of order</td>
+</tr>
+<tr class="even">
+<td><code>ERR_INVALID_CONTEXT</code> = 35</td>
+<td>Invalid context</td>
+</tr>
+<tr class="odd">
+<td><code>ERR_PARSE_ERROR</code> = 36</td>
+<td>Parse error</td>
+</tr>
+</tbody>
+</table>
+<p><code>const char* error_string(Error p_error)</code> — human-readable
+name.</p>
+<h2 id="color"><code>Color</code></h2>
+<p>RGBA color, components in [0, 1] (Godot:
+<code>core/color.h</code>).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>r, g, b, a</code></td>
+<td>float</td>
+<td>(0, 0, 0, 1)</td>
+<td><code>r/g/b/a</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Color()</code></td>
+<td>Black, opaque.</td>
+</tr>
+<tr class="even">
+<td><code>Color(float r, float g, float b, float a = 1.0f)</code></td>
+<td>Construct from components.</td>
+</tr>
+<tr class="odd">
+<td><code>static Color from_hsv(float h, float s, float v, float alpha = 1.0f)</code></td>
+<td>From HSV (h in [0,360], s/v in [0,1]) — Godot convention.</td>
+</tr>
+<tr class="even">
+<td><code>static const Color WHITE / BLACK / RED / GREEN / BLUE / YELLOW / CYAN / MAGENTA / GRAY</code></td>
+<td>Common constants.</td>
+</tr>
+<tr class="odd">
+<td><code>float operator[](int p_idx) const</code></td>
+<td>Component access (0=r,1=g,2=b,3=a).</td>
+</tr>
+<tr class="even">
+<td><code>Color operator*(float s) const</code> /
+<code>operator*=</code></td>
+<td>Scale all components.</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>operator!=</code></td>
+<td>Equality.</td>
+</tr>
+<tr class="even">
+<td><code>static Color lerp(const Color&amp; from, const Color&amp; to, float t)</code></td>
+<td>Interpolate.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="math-types">Math types</h2>
+<p>All in <code>core/math.hpp</code>. Constants: <code>PI</code>,
+<code>TAU</code>, <code>DEG_TO_RAD</code>, <code>RAD_TO_DEG</code>,
+<code>CMP_EPSILON</code> (1e-5), <code>CMP_EPSILON_SQ</code>.</p>
+<h3 id="vector2"><code>Vector2</code></h3>
+<p>2D vector.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Vector2()</code> / <code>Vector2(float x, float y)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>float&amp; operator[](int)</code> /
+<code>const float&amp; operator[](int) const</code></td>
+<td>Component access (0=x,1=y).</td>
+</tr>
+<tr class="odd">
+<td><code>operator+ - * /</code> / <code>+= -= *= /=</code></td>
+<td>Arithmetic (scalar × is float).</td>
+</tr>
+<tr class="even">
+<td><code>operator-()</code></td>
+<td>Negate.</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>!=</code> / <code>&lt;</code></td>
+<td>Comparison.</td>
+</tr>
+<tr class="even">
+<td><code>float length() const</code> /
+<code>float length_squared() const</code></td>
+<td>Length / squared length.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector2 normalized() const</code></td>
+<td>Normalized copy (zero → zero).</td>
+</tr>
+<tr class="even">
+<td><code>float dot(const Vector2&amp; v) const</code></td>
+<td>Dot product.</td>
+</tr>
+<tr class="odd">
+<td><code>float cross(const Vector2&amp; v) const</code></td>
+<td>2D cross (scalar).</td>
+</tr>
+<tr class="even">
+<td><code>Vector2 abs() const</code></td>
+<td>Absolute components.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector2 slide(const Vector2&amp; normal) const</code></td>
+<td>Remove component along normal.</td>
+</tr>
+<tr class="even">
+<td><code>Vector2 project(const Vector2&amp; v) const</code></td>
+<td>Project onto v.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector2 rotated(float angle) const</code></td>
+<td>Rotate by angle (radians).</td>
+</tr>
+<tr class="even">
+<td><code>Vector2 orthogonal() const</code></td>
+<td>Perpendicular (−y, x).</td>
+</tr>
+<tr class="odd">
+<td><code>static float dot(a, b)</code> /
+<code>static float cross(a, b)</code></td>
+<td>Static dot/cross.</td>
+</tr>
+<tr class="even">
+<td><code>static float distance(a, b)</code> /
+<code>distance_squared(a, b)</code></td>
+<td>Distance.</td>
+</tr>
+<tr class="odd">
+<td><code>static Vector2 lerp(a, b, t)</code></td>
+<td>Linear interpolate.</td>
+</tr>
+<tr class="even">
+<td><code>static Vector2 move_toward(a, b, max_move)</code></td>
+<td>Move a toward b by at most max_move.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="vector3"><code>Vector3</code></h3>
+<p>3D vector.</p>
+<table>
+<colgroup>
+<col style="width: 40%" />
+<col style="width: 24%" />
+<col style="width: 36%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>x, y, z</code></td>
+<td>float</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td><code>static const Vector3 AXIS_X / AXIS_Y / AXIS_Z</code></td>
+<td>Vector3</td>
+<td>(1,0,0) / (0,1,0) / (0,0,1)</td>
+</tr>
+<tr class="odd">
+<td><code>static const Vector3 ONE / ZERO / INF</code></td>
+<td>Vector3</td>
+<td>(1,1,1) / (0,0,0) / (inf,inf,inf)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Vector3()</code> /
+<code>Vector3(float x, float y, float z)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>float&amp; operator[](int)</code> /
+<code>const float&amp; operator[](int) const</code></td>
+<td>Component access (0=x,1=y,2=z).</td>
+</tr>
+<tr class="odd">
+<td><code>operator+ - * /</code> / <code>+= -= *= /=</code></td>
+<td>Arithmetic.</td>
+</tr>
+<tr class="even">
+<td><code>operator-()</code></td>
+<td>Negate.</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>!=</code> / <code>&lt;</code></td>
+<td>Comparison.</td>
+</tr>
+<tr class="even">
+<td><code>float length() const</code> /
+<code>length_squared() const</code> /
+<code>length_inverse() const</code></td>
+<td>Length, squared length, 1/length (0 if zero).</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 normalized() const</code></td>
+<td>Normalized copy.</td>
+</tr>
+<tr class="even">
+<td><code>float dot(const Vector3&amp; v) const</code></td>
+<td>Dot product.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 cross(const Vector3&amp; v) const</code></td>
+<td>Cross product.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 abs() const</code></td>
+<td>Absolute components.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 min(const Vector3&amp;) const</code> /
+<code>max(const Vector3&amp;) const</code></td>
+<td>Component-wise min/max (Godot <code>Vector3.min/.max</code>).</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 floor() const</code> / <code>ceil() const</code> /
+<code>round() const</code></td>
+<td>Component-wise.</td>
+</tr>
+<tr class="odd">
+<td><code>static float dot(a, b)</code> /
+<code>static Vector3 cross(a, b)</code></td>
+<td>Static.</td>
+</tr>
+<tr class="even">
+<td><code>static float distance(a, b)</code> /
+<code>distance_squared(a, b)</code></td>
+<td>Distance.</td>
+</tr>
+<tr class="odd">
+<td><code>static Vector3 lerp(a, b, t)</code></td>
+<td>Linear interpolate.</td>
+</tr>
+<tr class="even">
+<td><code>static Vector3 slerp(a, b, t)</code></td>
+<td>Spherical interpolate.</td>
+</tr>
+<tr class="odd">
+<td><code>static Vector3 move_toward(a, b, max_move)</code></td>
+<td>Move toward.</td>
+</tr>
+<tr class="even">
+<td><code>static Vector3 reflect(a, b)</code></td>
+<td>Reflect a about normal b.</td>
+</tr>
+<tr class="odd">
+<td><code>static Vector3 rotate(a, axis, angle)</code></td>
+<td>Rotate a about axis by angle (radians).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quaternion"><code>Quaternion</code></h3>
+<p>3D rotation.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>x, y, z, w</code></td>
+<td>float</td>
+<td>(0, 0, 0, 1)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Quaternion()</code> /
+<code>Quaternion(float x, float y, float z, float w)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>static Quaternion from_euler(const Vector3&amp; e)</code></td>
+<td>From Euler (default XYZ order).</td>
+</tr>
+<tr class="odd">
+<td><code>static Quaternion from_euler_order(const Vector3&amp; e, int order)</code></td>
+<td>From Euler, order 0 = XYZ.</td>
+</tr>
+<tr class="even">
+<td><code>operator+ -</code> / <code>operator-()</code> /
+<code>operator* (float)</code> / <code>operator/ (float)</code></td>
+<td>Arithmetic.</td>
+</tr>
+<tr class="odd">
+<td><code>Quaternion operator*(const Quaternion&amp; q) const</code></td>
+<td>Quaternion multiply.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 operator*(const Vector3&amp; v) const</code></td>
+<td>Rotate a vector.</td>
+</tr>
+<tr class="odd">
+<td><code>float length() const</code> /
+<code>length_squared() const</code></td>
+<td>Length.</td>
+</tr>
+<tr class="even">
+<td><code>Quaternion normalized() const</code></td>
+<td>Normalized.</td>
+</tr>
+<tr class="odd">
+<td><code>float dot(const Quaternion&amp; q) const</code></td>
+<td>Dot.</td>
+</tr>
+<tr class="even">
+<td><code>Quaternion inverse() const</code></td>
+<td>Inverse.</td>
+</tr>
+<tr class="odd">
+<td><code>Quaternion conjugate() const</code></td>
+<td>Conjugate.</td>
+</tr>
+<tr class="even">
+<td><code>static Quaternion slerp(const Quaternion&amp; a, const Quaternion&amp; b, float t)</code></td>
+<td>Slerp (handles antiparallel).</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_euler() const</code></td>
+<td>To Euler angles (XYZ order).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="basis"><code>Basis</code></h3>
+<p>3×3 rotation/scale matrix. <code>rows[3]</code> are the matrix rows.
+The constructor <code>Basis(x_axis, y_axis, z_axis)</code> takes the
+local axes as <strong>columns</strong> (the Godot convention).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Basis()</code></td>
+<td>Identity.</td>
+</tr>
+<tr class="even">
+<td><code>Basis(const Vector3&amp; x, const Vector3&amp; y, const Vector3&amp; z)</code></td>
+<td>From local axes (columns).</td>
+</tr>
+<tr class="odd">
+<td><code>static Basis identity()</code></td>
+<td>Identity.</td>
+</tr>
+<tr class="even">
+<td><code>static Basis from_euler(const Vector3&amp; e)</code></td>
+<td>From Euler (YXZ order, Godot).</td>
+</tr>
+<tr class="odd">
+<td><code>static Basis from_quaternion(const Quaternion&amp; q)</code></td>
+<td>From quaternion.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3&amp; operator[](int)</code> /
+<code>const Vector3&amp; operator[](int) const</code></td>
+<td>Row access.</td>
+</tr>
+<tr class="odd">
+<td><code>Basis operator*(const Basis&amp;) const</code></td>
+<td>Matrix multiply.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 operator*(const Vector3&amp; v) const</code></td>
+<td>Transform vector.</td>
+</tr>
+<tr class="odd">
+<td><code>Basis rotated(const Vector3&amp; axis, float angle) const</code></td>
+<td>Rotate about axis (pre-multiply).</td>
+</tr>
+<tr class="even">
+<td><code>Basis rotated(const Vector3&amp; euler) const</code></td>
+<td>Rotate by Euler (YXZ, Godot).</td>
+</tr>
+<tr class="odd">
+<td><code>Basis scaled(const Vector3&amp; scale) const</code></td>
+<td>Scale rows.</td>
+</tr>
+<tr class="even">
+<td><code>Basis get_rotation_scaled() const</code></td>
+<td>Normalized rows (rotation only).</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_scale() const</code></td>
+<td>Row lengths.</td>
+</tr>
+<tr class="even">
+<td><code>Quaternion get_rotation_quaternion() const</code></td>
+<td>Rotation as quaternion.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_euler() const</code></td>
+<td>Euler (YXZ, Godot).</td>
+</tr>
+<tr class="even">
+<td><code>Basis transposed() const</code></td>
+<td>Transpose.</td>
+</tr>
+<tr class="odd">
+<td><code>Basis inverted() const</code></td>
+<td>Inverse (assumes orthonormal).</td>
+</tr>
+<tr class="even">
+<td><code>static Quaternion get_rotation_quaternion_from_basis(const Basis&amp; b)</code></td>
+<td>Basis → quaternion.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="transform3d"><code>Transform3D</code></h3>
+<p>3D transform = <code>Basis basis</code> +
+<code>Vector3 origin</code>.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Transform3D()</code></td>
+<td>Identity.</td>
+</tr>
+<tr class="even">
+<td><code>Transform3D(const Basis&amp;, const Vector3&amp;)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="odd">
+<td><code>static Transform3D identity()</code></td>
+<td>Identity.</td>
+</tr>
+<tr class="even">
+<td><code>static Transform3D from_quaternion(const Quaternion&amp; q, const Vector3&amp; pos = ZERO)</code></td>
+<td>From quaternion + position.</td>
+</tr>
+<tr class="odd">
+<td><code>static Transform3D from_euler(const Vector3&amp; euler, const Vector3&amp; pos = ZERO)</code></td>
+<td>From Euler + position.</td>
+</tr>
+<tr class="even">
+<td><code>Transform3D operator*(const Transform3D&amp; t) const</code></td>
+<td>Transform multiply.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 operator*(const Vector3&amp; v) const</code></td>
+<td>Transform point.</td>
+</tr>
+<tr class="even">
+<td><code>Transform3D translated(const Vector3&amp; v) const</code></td>
+<td>Translate.</td>
+</tr>
+<tr class="odd">
+<td><code>Transform3D rotated(const Vector3&amp; axis, float angle) const</code></td>
+<td>Rotate about axis.</td>
+</tr>
+<tr class="even">
+<td><code>Transform3D rotated(const Vector3&amp; euler) const</code></td>
+<td>Rotate by Euler.</td>
+</tr>
+<tr class="odd">
+<td><code>Transform3D scaled(const Vector3&amp; scale) const</code></td>
+<td>Scale.</td>
+</tr>
+<tr class="even">
+<td><code>Transform3D affined_inverted() const</code></td>
+<td>Inverse.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_origin() const</code> /
+<code>Basis get_basis() const</code></td>
+<td>Components.</td>
+</tr>
+<tr class="even">
+<td><code>Quaternion get_rotation() const</code></td>
+<td>Rotation as quaternion.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_scale() const</code> /
+<code>Vector3 get_euler() const</code></td>
+<td>Scale / Euler.</td>
+</tr>
+<tr class="even">
+<td><code>operator==</code> / <code>!=</code></td>
+<td>Equality.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="matrix"><code>Matrix</code></h3>
+<p>4×4 matrix, row-major storage (<code>m[r*4+c]</code>).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Matrix()</code></td>
+<td>Identity.</td>
+</tr>
+<tr class="even">
+<td><code>void set_identity()</code></td>
+<td>Reset to identity.</td>
+</tr>
+<tr class="odd">
+<td><code>static Matrix identity()</code></td>
+<td>Identity.</td>
+</tr>
+<tr class="even">
+<td><code>float operator()(int row, int col) const</code> /
+<code>void set(int row, int col, float)</code></td>
+<td>Element access.</td>
+</tr>
+<tr class="odd">
+<td><code>Matrix operator*(const Matrix&amp;) const</code></td>
+<td>Matrix multiply.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 xform(const Vector3&amp; p_point) const</code></td>
+<td>Affine transform of a point (w=1).</td>
+</tr>
+<tr class="odd">
+<td><code>static Matrix from_transform(const Transform3D&amp; t)</code></td>
+<td>Build from Transform3D.</td>
+</tr>
+<tr class="even">
+<td><code>static Matrix perspective(float fovy_rad, float aspect, float near, float far)</code></td>
+<td>Perspective projection (vertical FOV, radians).</td>
+</tr>
+<tr class="odd">
+<td><code>static Matrix ortho(float size, float aspect, float near, float far)</code></td>
+<td>Orthographic projection (size = vertical extent).</td>
+</tr>
+<tr class="even">
+<td><code>void fill_gl_column_major(float out[16]) const</code></td>
+<td>Write in OpenGL column-major layout.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="aabb"><code>AABB</code></h3>
+<p>Axis-aligned bounding box: <code>position</code> +
+<code>size</code>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>position</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+</tr>
+<tr class="even">
+<td><code>size</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AABB()</code> /
+<code>AABB(const Vector3&amp; position, const Vector3&amp; size)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_position(const Vector3&amp;)</code> /
+<code>Vector3 get_position() const</code></td>
+<td>Position.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_size(const Vector3&amp;)</code> /
+<code>Vector3 get_size() const</code></td>
+<td>Size.</td>
+</tr>
+<tr class="even">
+<td><code>void set_end(const Vector3&amp;)</code> /
+<code>Vector3 get_end() const</code></td>
+<td>End corner (position + size).</td>
+</tr>
+<tr class="odd">
+<td><code>AABB abs() const</code></td>
+<td>Re-base so min corner is origin, size positive.</td>
+</tr>
+<tr class="even">
+<td><code>bool encloses(const AABB&amp; with) const</code></td>
+<td>Fully encloses another.</td>
+</tr>
+<tr class="odd">
+<td><code>AABB expand(const Vector3&amp; to_point) const</code></td>
+<td>Copy expanded to include a point.</td>
+</tr>
+<tr class="even">
+<td><code>float get_area() const</code></td>
+<td>Volume.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_center() const</code></td>
+<td>Center.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 get_endpoint(int idx) const</code></td>
+<td>One of 8 corners (bit 0=x,1=y,2=z).</td>
+</tr>
+<tr class="odd">
+<td><code>AABB grow(float by) const</code></td>
+<td>Grow by <code>by</code> on all sides.</td>
+</tr>
+<tr class="even">
+<td><code>bool has_no_area() const</code> /
+<code>has_no_surface() const</code></td>
+<td>Flat / empty.</td>
+</tr>
+<tr class="odd">
+<td><code>bool has_point(const Vector3&amp; p) const</code></td>
+<td>Contains a point.</td>
+</tr>
+<tr class="even">
+<td><code>AABB intersection(const AABB&amp; with) const</code></td>
+<td>Intersection (empty AABB on no overlap).</td>
+</tr>
+<tr class="odd">
+<td><code>bool intersects(const AABB&amp; with) const</code></td>
+<td>Overlaps.</td>
+</tr>
+<tr class="even">
+<td><code>bool is_equal_approx(const AABB&amp;, float eps = 0.0001f) const</code></td>
+<td>Approximate equality.</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>!=</code></td>
+<td>Equality.</td>
+</tr>
+<tr class="even">
+<td><code>AABB merge(const AABB&amp; with) const</code></td>
+<td>Smallest AABB containing both.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="containers">Containers</h1>
+<h2 id="string"><code>String</code></h2>
+<p>Godot-style string wrapping <code>std::string</code>.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>String()</code> / <code>String(const std::string&amp;)</code>
+/ <code>String(const char*)</code> / <code>String(char)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>operator=(...)</code></td>
+<td>Assign from String / std::string / const char* / char.</td>
+</tr>
+<tr class="odd">
+<td><code>operator std::string() const</code> /
+<code>const char* utf8() const</code></td>
+<td>Convert.</td>
+</tr>
+<tr class="even">
+<td><code>size_t length() const</code> / <code>size() const</code> /
+<code>bool is_empty() const</code> /
+<code>void reserve(size_t)</code></td>
+<td>Capacity.</td>
+</tr>
+<tr class="odd">
+<td><code>char operator[](size_t)</code> /
+<code>char at(size_t) const</code> / non-const <code>at</code></td>
+<td>Character access.</td>
+</tr>
+<tr class="even">
+<td><code>begin()</code> / <code>end()</code> / <code>cbegin()</code> /
+<code>cend()</code></td>
+<td>Iterators.</td>
+</tr>
+<tr class="odd">
+<td><code>void clear()</code> / <code>append(...)</code> /
+<code>insert(pos, ...)</code> / <code>erase(pos, len = npos)</code> /
+<code>replace(pos, len, str)</code></td>
+<td>Modify.</td>
+</tr>
+<tr class="even">
+<td><code>operator+</code> / <code>operator+=</code></td>
+<td>Concatenate (String / const char* / char).</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>!=</code> / <code>&lt;</code> /
+<code>&lt;=</code> / <code>&gt;</code> / <code>&gt;=</code></td>
+<td>Comparison (also vs const char*).</td>
+</tr>
+<tr class="even">
+<td><code>String substr(size_t pos, size_t len = npos) const</code></td>
+<td>Substring.</td>
+</tr>
+<tr class="odd">
+<td><code>size_t find(...)</code> / <code>rfind(...)</code> /
+<code>bool contains(...)</code></td>
+<td>Search.</td>
+</tr>
+<tr class="even">
+<td><code>bool begins_with(const String&amp;) const</code> /
+<code>ends_with(const String&amp;) const</code></td>
+<td>Prefix / suffix.</td>
+</tr>
+<tr class="odd">
+<td><code>String to_lower() const</code> / <code>to_upper() const</code>
+/ <code>capitalized() const</code></td>
+<td>Case.</td>
+</tr>
+<tr class="even">
+<td><code>String trim_prefix(const String&amp;) const</code> /
+<code>trim_suffix(const String&amp;) const</code> /
+<code>trimmed() const</code> / <code>strip_edges() const</code></td>
+<td>Trim.</td>
+</tr>
+<tr class="odd">
+<td><code>static String num(double val, int decimals = -1)</code> /
+<code>num_int64(int64_t)</code></td>
+<td>Format number.</td>
+</tr>
+<tr class="even">
+<td><code>int to_int() const</code> /
+<code>float to_float() const</code> /
+<code>double to_double() const</code></td>
+<td>Parse.</td>
+</tr>
+<tr class="odd">
+<td><code>size_t hash() const</code></td>
+<td>Hash.</td>
+</tr>
+<tr class="even">
+<td><code>static const String&amp; empty()</code></td>
+<td>Static empty string.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="variant"><code>Variant</code></h2>
+<p>Holds any supported type (Godot’s <code>Variant</code>). The
+<code>String</code> member is kept outside the tagged union so it is
+always constructed/destroyed.</p>
+<p>Supported types: <code>VARIANT_NIL</code>, <code>VARIANT_BOOL</code>,
+<code>VARIANT_INT</code>, <code>VARIANT_FLOAT</code>,
+<code>VARIANT_STRING</code>, <code>VARIANT_VECTOR2</code>,
+<code>VARIANT_VECTOR3</code>, <code>VARIANT_QUATERNION</code>,
+<code>VARIANT_TRANSFORM3D</code>, <code>VARIANT_OBJECT</code>,
+<code>VARIANT_DICTIONARY</code>, <code>VARIANT_ARRAY</code>.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Variant()</code></td>
+<td>Nil.</td>
+</tr>
+<tr class="even">
+<td><code>explicit Variant(bool/int/float/double/String/const char*/Vector2/Vector3/Quaternion/Transform3D/Object*)</code></td>
+<td>Construct from a value.</td>
+</tr>
+<tr class="odd">
+<td><code>Variant(const Variant&amp;)</code> /
+<code>Variant(Variant&amp;&amp;)</code> / <code>operator=</code></td>
+<td>Copy / move / assign (all types).</td>
+</tr>
+<tr class="even">
+<td><code>VariantType get_type() const</code> /
+<code>bool is_nil() const</code> /
+<code>bool is_valid() const</code></td>
+<td>Type info.</td>
+</tr>
+<tr class="odd">
+<td><code>is_bool()</code> / <code>is_int()</code> /
+<code>is_float()</code> / <code>is_string()</code> /
+<code>is_vector2()</code> / <code>is_vector3()</code> /
+<code>is_quaternion()</code> / <code>is_transform3d()</code> /
+<code>is_object()</code></td>
+<td>Type checks.</td>
+</tr>
+<tr class="even">
+<td><code>operator bool() const</code></td>
+<td>Truthiness (int/float/bool).</td>
+</tr>
+<tr class="odd">
+<td><code>int to_int() const</code> /
+<code>float to_float() const</code> /
+<code>const String&amp; to_string() const</code></td>
+<td>Lossy getters.</td>
+</tr>
+<tr class="even">
+<td><code>as_bool()</code> / <code>as_int()</code> /
+<code>as_float()</code> / <code>as_string()</code> /
+<code>as_vector2()</code> / <code>as_vector3()</code> /
+<code>as_quaternion()</code> / <code>as_transform3d()</code> /
+<code>as_object()</code></td>
+<td>Explicit typed getters (zero/default when type differs).</td>
+</tr>
+<tr class="odd">
+<td><code>operator==</code> / <code>!=</code> / <code>&lt;</code></td>
+<td>Comparison.</td>
+</tr>
+<tr class="even">
+<td><code>String string() const</code></td>
+<td>String representation.</td>
+</tr>
+<tr class="odd">
+<td><code>size_t hash() const</code></td>
+<td>Hash.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="listt"><code>List&lt;T&gt;</code></h2>
+<p>Godot-style list (doubly-linked, wraps
+<code>std::list&lt;T&gt;</code>).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>List()</code> /
+<code>List(size_t count, const T&amp; value = T())</code> /
+<code>List(std::initializer_list&lt;T&gt;)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>begin()</code> / <code>end()</code> / <code>cbegin()</code> /
+<code>cend()</code> / <code>rbegin()</code> / <code>rend()</code></td>
+<td>Iterators.</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_empty() const</code> /
+<code>size_t size() const</code> / <code>void clear()</code> /
+<code>void resize(size_t, const T&amp;)</code></td>
+<td>Capacity.</td>
+</tr>
+<tr class="even">
+<td><code>front()</code> / <code>back()</code></td>
+<td>End access.</td>
+</tr>
+<tr class="odd">
+<td><code>push_back(...)</code> / <code>push_front(...)</code> /
+<code>pop_back()</code> / <code>pop_front()</code></td>
+<td>Insert/remove ends.</td>
+</tr>
+<tr class="even">
+<td><code>insert(iterator, ...)</code> / <code>erase(iterator)</code> /
+<code>erase(it, it)</code></td>
+<td>Insert/erase.</td>
+</tr>
+<tr class="odd">
+<td><code>remove(const T&amp;)</code> /
+<code>remove_if(Predicate)</code></td>
+<td>Remove by value/predicate.</td>
+</tr>
+<tr class="even">
+<td><code>unique()</code> / <code>unique(BinaryPredicate)</code></td>
+<td>Remove consecutive duplicates.</td>
+</tr>
+<tr class="odd">
+<td><code>splice(iterator, List&amp;)</code> /
+<code>splice(iterator, List&amp;, iterator)</code> /
+<code>splice(iterator, List&amp;, it, it)</code></td>
+<td>Splice.</td>
+</tr>
+<tr class="even">
+<td><code>remove_and_swap(const T&amp;)</code></td>
+<td>Remove and swap with next.</td>
+</tr>
+<tr class="odd">
+<td><code>sort()</code> / <code>sort(Compare)</code> /
+<code>reverse()</code> / <code>swap(List&amp;)</code></td>
+<td>Sort/reverse/swap.</td>
+</tr>
+<tr class="even">
+<td><code>bool has(const T&amp;) const</code> /
+<code>size_t count(const T&amp;) const</code></td>
+<td>Search.</td>
+</tr>
+<tr class="odd">
+<td><code>const std::list&lt;T&gt;&amp; _data() const</code></td>
+<td>Underlying container.</td>
+</tr>
+</tbody>
+</table>
+<h2
+id="sett-compare-stdlesst"><code>Set&lt;T, Compare = std::less&lt;T&gt;&gt;</code></h2>
+<p>Sorted unique set (wraps <code>std::set&lt;T&gt;</code>).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Set()</code> / <code>Set(const Compare&amp;)</code> /
+<code>Set(std::initializer_list&lt;T&gt;)</code> /
+<code>Set(std::initializer_list&lt;T&gt;, const Compare&amp;)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>begin()</code> / <code>end()</code> / <code>cbegin()</code> /
+<code>cend()</code> / <code>rbegin()</code> / <code>rend()</code></td>
+<td>Iterators.</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_empty() const</code> /
+<code>size_t size() const</code> / <code>void clear()</code></td>
+<td>Capacity.</td>
+</tr>
+<tr class="even">
+<td><code>insert(const T&amp;)</code> / <code>insert(T&amp;&amp;)</code>
+/ <code>insert(iterator, ...)</code> /
+<code>insert(InputIt, InputIt)</code> /
+<code>insert(std::initializer_list&lt;T&gt;)</code></td>
+<td>Insert.</td>
+</tr>
+<tr class="odd">
+<td><code>erase(const T&amp;)</code> / <code>erase(iterator)</code> /
+<code>erase(iterator, iterator)</code></td>
+<td>Erase.</td>
+</tr>
+<tr class="even">
+<td><code>bool has(const T&amp;) const</code> /
+<code>size_t count(const T&amp;) const</code> /
+<code>find(...)</code></td>
+<td>Search.</td>
+</tr>
+<tr class="odd">
+<td><code>lower_bound(const T&amp;)</code> /
+<code>upper_bound(const T&amp;)</code> /
+<code>equal_range(const T&amp;)</code></td>
+<td>Bounds.</td>
+</tr>
+<tr class="even">
+<td><code>operator==</code> / <code>!=</code> / <code>&lt;</code> /
+<code>&lt;=</code> / <code>&gt;</code> / <code>&gt;=</code></td>
+<td>Comparison.</td>
+</tr>
+<tr class="odd">
+<td><code>swap(Set&amp;)</code> / <code>key_comp()</code> /
+<code>value_comp()</code></td>
+<td>Utility.</td>
+</tr>
+<tr class="even">
+<td><code>const std::set&lt;T, Compare&gt;&amp; _data() const</code></td>
+<td>Underlying container.</td>
+</tr>
+</tbody>
+</table>
+<h2
+id="dictionaryk-v-hash-stdhashk-keyequal-stdequal_tok"><code>Dictionary&lt;K, V, Hash = std::hash&lt;K&gt;, KeyEqual = std::equal_to&lt;K&gt;&gt;</code></h2>
+<p>Key-value map (wraps <code>std::unordered_map&lt;K,V&gt;</code>).
+Type alias:
+<code>using StringDictionary = Dictionary&lt;String, Variant&gt;;</code></p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Dictionary()</code> /
+<code>Dictionary(size_t, const Hash&amp;, const KeyEqual&amp;)</code> /
+<code>Dictionary(std::initializer_list&lt;value_type&gt;)</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>begin()</code> / <code>end()</code> / <code>cbegin()</code> /
+<code>cend()</code></td>
+<td>Iterators.</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_empty() const</code> /
+<code>size_t size() const</code> / <code>void clear()</code></td>
+<td>Capacity.</td>
+</tr>
+<tr class="even">
+<td><code>insert(const value_type&amp;)</code> /
+<code>insert(value_type&amp;&amp;)</code> /
+<code>insert(iterator, ...)</code> /
+<code>insert(InputIt, InputIt)</code> /
+<code>insert(std::initializer_list&lt;value_type&gt;)</code></td>
+<td>Insert.</td>
+</tr>
+<tr class="odd">
+<td><code>void set(const K&amp; key, const V&amp; value)</code> /
+<code>set(const K&amp;, V&amp;&amp;)</code></td>
+<td>Insert or assign (Godot-style).</td>
+</tr>
+<tr class="even">
+<td><code>erase(const K&amp;)</code> / <code>erase(iterator)</code> /
+<code>erase(iterator, iterator)</code></td>
+<td>Erase.</td>
+</tr>
+<tr class="odd">
+<td><code>bool has(const K&amp;) const</code> /
+<code>size_t count(const K&amp;) const</code> /
+<code>find(...)</code></td>
+<td>Search.</td>
+</tr>
+<tr class="even">
+<td><code>equal_range(const K&amp;)</code></td>
+<td>Range.</td>
+</tr>
+<tr class="odd">
+<td><code>V&amp; operator[](const K&amp;)</code> /
+<code>V&amp; operator[](K&amp;&amp;)</code> /
+<code>const V&amp; at(const K&amp;) const</code> /
+<code>V&amp; at(const K&amp;)</code></td>
+<td>Access.</td>
+</tr>
+<tr class="even">
+<td><code>V get(const K&amp; key, const V&amp; default = V()) const</code></td>
+<td>Get with default.</td>
+</tr>
+<tr class="odd">
+<td><code>V get_and_erase(const K&amp; key, const V&amp; default = V())</code></td>
+<td>Get and remove.</td>
+</tr>
+<tr class="even">
+<td><code>bool erase_with_value(const K&amp; key, V&amp; out)</code></td>
+<td>Remove and return value.</td>
+</tr>
+<tr class="odd">
+<td><code>template &lt;typename Container = List&lt;K&gt;&gt; Container keys() const</code></td>
+<td>Keys.</td>
+</tr>
+<tr class="even">
+<td><code>template &lt;typename Container = List&lt;V&gt;&gt; Container values() const</code></td>
+<td>Values.</td>
+</tr>
+<tr class="odd">
+<td><code>void merge(const Dictionary&amp;)</code> /
+<code>merge(const Dictionary&amp;, bool overwrite)</code></td>
+<td>Merge.</td>
+</tr>
+<tr class="even">
+<td><code>swap(Dictionary&amp;)</code> / <code>reserve(size_t)</code> /
+<code>bucket_count()</code> / <code>load_factor()</code> /
+<code>rehash(size_t)</code></td>
+<td>Utility.</td>
+</tr>
+<tr class="odd">
+<td><code>const std::unordered_map&lt;K, V, Hash, KeyEqual&gt;&amp; _data() const</code></td>
+<td>Underlying container.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="scene-resources">Scene — Resources</h1>
+<h2 id="resource"><code>Resource</code></h2>
+<p>Base class for all resources. Reference-counted data objects
+shareable between nodes.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_resource_name(const String&amp;)</code> /
+<code>String get_resource_name() const</code></td>
+<td>Human-readable name (Godot <code>resource_name</code>).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="mesh"><code>Mesh</code></h2>
+<p>Base class for all mesh types. Holds vertex/normal/index arrays, a
+version counter (bumped on every geometry change so renderers can
+invalidate their GPU cache), and per-surface materials.</p>
+<table>
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 57%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SurfaceFormat</code></td>
+<td><code>SURFACE_FORMAT_VS</code>=0, <code>SURFACE_FORMAT_GS</code>=1,
+<code>SURFACE_FORMAT_INS</code>=2</td>
+</tr>
+<tr class="even">
+<td><code>PrimitiveType</code></td>
+<td><code>PRIMITIVE_POINTS</code>=0, <code>PRIMITIVE_LINES</code>=1,
+<code>PRIMITIVE_LINE_STRIP</code>=2, <code>PRIMITIVE_LINE_LOOP</code>=3,
+<code>PRIMITIVE_TRIANGLES</code>=4,
+<code>PRIMITIVE_TRIANGLE_STRIP</code>=5,
+<code>PRIMITIVE_TRIANGLE_FAN</code>=6</td>
+</tr>
+<tr class="odd">
+<td><code>ArrayFormat</code></td>
+<td><code>ARRAY_FORMAT_VERTEX</code>=1, <code>NORMAL</code>=2,
+<code>TANGENT</code>=4, <code>COLOR</code>=8, <code>TEX_UV</code>=16,
+<code>TEX_UV2</code>=32, <code>BONES</code>=64,
+<code>WEIGHTS</code>=128, <code>INDEX</code>=256</td>
+</tr>
+<tr class="even">
+<td><code>ArrayCompress</code></td>
+<td><code>ARRAY_COMPRESS_NONE</code>=0, … (bit flags,
+<code>ARRAY_COMPRESS_DEFAULT</code>=2194432 = all except vertices)</td>
+</tr>
+<tr class="odd">
+<td><code>VertexAttribute</code></td>
+<td><code>VERTEX_POSITION</code>=0, <code>VERTEX_NORMAL</code>=1,
+<code>VERTEX_TEX_UV</code>=2, <code>VERTEX_COLOR</code>=3</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>int get_surface_count() const</code></td>
+<td>Number of surfaces.</td>
+</tr>
+<tr class="even">
+<td><code>void clear_surfaces()</code></td>
+<td>Remove all surfaces.</td>
+</tr>
+<tr class="odd">
+<td><code>PrimitiveType get_primitive_type() const</code></td>
+<td>Primitive type.</td>
+</tr>
+<tr class="even">
+<td><code>void update_surface_aabb(int surface = 0)</code></td>
+<td>Update a surface’s AABB.</td>
+</tr>
+<tr class="odd">
+<td><code>Transform3D get_surface_transform(int surface = 0) const</code>
+/ <code>set_surface_transform(int, const Transform3D&amp;)</code></td>
+<td>Surface transform.</td>
+</tr>
+<tr class="even">
+<td><code>size_t get_vertex_count() const</code> /
+<code>get_index_count() const</code></td>
+<td>Counts.</td>
+</tr>
+<tr class="odd">
+<td><code>const std::vector&lt;Vector3&gt;&amp; get_vertices() const</code>
+/ <code>get_normals() const</code></td>
+<td>Surface-0 vertex data.</td>
+</tr>
+<tr class="even">
+<td><code>const std::vector&lt;int&gt;&amp; get_indices() const</code> /
+<code>const std::vector&lt;Vector2&gt;&amp; get_uvs() const</code></td>
+<td>Surface-0 indices / UVs.</td>
+</tr>
+<tr class="odd">
+<td><code>const std::vector&lt;Vector3&gt;&amp; get_surface_vertices(int) const</code>
+/ <code>get_surface_normals(int)</code> /
+<code>get_surface_indices(int)</code> /
+<code>get_surface_uvs(int)</code></td>
+<td>Per-surface geometry (out-of-range → empty).</td>
+</tr>
+<tr class="even">
+<td><code>Ref&lt;Material&gt; surface_get_material(int) const</code> /
+<code>void surface_set_material(int, const Ref&lt;Material&gt;&amp;)</code></td>
+<td>Per-surface material.</td>
+</tr>
+<tr class="odd">
+<td><code>AABB get_aabb() const</code></td>
+<td>Smallest AABB enclosing the mesh in local space.</td>
+</tr>
+<tr class="even">
+<td><code>uint32_t get_version() const</code></td>
+<td>Data version (bumped on geometry change).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="material"><code>Material</code></h2>
+<p>Simplified <code>StandardMaterial3D</code>: albedo +
+metallic/roughness/specular/emissive factors.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>albedo</code></td>
+<td>Color</td>
+<td>white (1,1,1,1)</td>
+<td><code>albedo_color</code></td>
+</tr>
+<tr class="even">
+<td><code>albedo_texture</code></td>
+<td>Ref<Texture></td>
+<td>null</td>
+<td><code>albedo_texture</code></td>
+</tr>
+<tr class="odd">
+<td><code>metallic</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>metallic</code></td>
+</tr>
+<tr class="even">
+<td><code>roughness</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>roughness</code></td>
+</tr>
+<tr class="odd">
+<td><code>metallic_specular</code></td>
+<td>float</td>
+<td>0.5</td>
+<td><code>metallic_specular</code></td>
+</tr>
+<tr class="even">
+<td><code>emissive</code></td>
+<td>Color</td>
+<td>black (0,0,0,1)</td>
+<td><code>emission</code></td>
+</tr>
+<tr class="odd">
+<td><code>emission_energy</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>emission_energy</code></td>
+</tr>
+<tr class="even">
+<td><code>emission_enabled</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>emission_enabled</code></td>
+</tr>
+<tr class="odd">
+<td><code>flags</code></td>
+<td>int</td>
+<td>0</td>
+<td><code>flags</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_albedo(const Color&amp;)</code> /
+<code>get_albedo()</code></td>
+<td>Albedo color.</td>
+</tr>
+<tr class="even">
+<td><code>set_albedo_texture(const Ref&lt;Texture&gt;&amp;)</code> /
+<code>get_albedo_texture()</code></td>
+<td>Albedo texture.</td>
+</tr>
+<tr class="odd">
+<td><code>set_metallic(float)</code> / <code>get_metallic()</code></td>
+<td>Metallic (0=dielectric, 1=metal).</td>
+</tr>
+<tr class="even">
+<td><code>set_roughness(float)</code> /
+<code>get_roughness()</code></td>
+<td>Roughness (0=smooth, 1=rough).</td>
+</tr>
+<tr class="odd">
+<td><code>set_metallic_specular(float)</code> /
+<code>get_metallic_specular()</code></td>
+<td>Specular intensity.</td>
+</tr>
+<tr class="even">
+<td><code>set_emissive(const Color&amp;)</code> /
+<code>get_emissive()</code></td>
+<td>Emissive color.</td>
+</tr>
+<tr class="odd">
+<td><code>set_emission_energy(float)</code> /
+<code>get_emission_energy()</code></td>
+<td>Emission energy.</td>
+</tr>
+<tr class="even">
+<td><code>set_emission_enabled(bool)</code> /
+<code>is_emission_enabled()</code></td>
+<td>Emission on/off.</td>
+</tr>
+<tr class="odd">
+<td><code>set_flags(int)</code> / <code>get_flags()</code></td>
+<td>Raw flags bitmask.</td>
+</tr>
+<tr class="even">
+<td><code>set_flag(Flags, bool)</code> /
+<code>get_flag(Flags)</code></td>
+<td>Set/clear a single flag.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Flags</code> enum (bit positions; only
+<code>FLAG_USE_VERTEX_LIGHTING</code> is wired to the shader, the rest
+are stored): <code>FLAG_UNSHADED</code>=0,
+<code>FLAG_USE_VERTEX_LIGHTING</code>=1,
+<code>FLAG_DISABLE_DEPTH_TEST</code>=2,
+<code>FLAG_ALBEDO_FROM_VERTEX_COLOR</code>=3,
+<code>FLAG_SRGB_VERTEX_COLOR</code>=4,
+<code>FLAG_USE_POINT_SIZE</code>=5, <code>FLAG_FIXED_SIZE</code>=6,
+<code>FLAG_BILLBOARD_KEEP_SCALE</code>=7,
+<code>FLAG_UV1_USE_TRIPLANAR</code>=8,
+<code>FLAG_UV2_USE_TRIPLANAR</code>=9, <code>FLAG_AO_ON_UV2</code>=11,
+<code>FLAG_EMISSION_ON_UV2</code>=12,
+<code>FLAG_USE_ALPHA_SCISSOR</code>=13,
+<code>FLAG_TRIPLANAR_USE_WORLD</code>=10,
+<code>FLAG_ALBEDO_TEXTURE_FORCE_SRGB</code>=14,
+<code>FLAG_DONT_RECEIVE_SHADOWS</code>=15,
+<code>FLAG_ENSURE_CORRECT_NORMALS</code>=16,
+<code>FLAG_USE_SHADOW_TO_OPACITY</code>=18,
+<code>FLAG_ALBEDO_TEXTURE_SDF</code>=19, <code>FLAG_MAX</code>=20.</p>
+<h2 id="image"><code>Image</code></h2>
+<p>Native image data type (CPU RGBA). File loading limited to PNG via
+<code>load_png()</code>. No color management (no sRGB→linear).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Image()</code> / <code>~Image()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>Error load_png(const String&amp; p_path)</code></td>
+<td>Load PNG (OK / ERR_FILE_NOT_FOUND / ERR_INVALID_DATA).</td>
+</tr>
+<tr class="odd">
+<td><code>void create(int width, int height)</code></td>
+<td>Create/resize (clears data).</td>
+</tr>
+<tr class="even">
+<td><code>void fill(const Color&amp;)</code></td>
+<td>Clear to a color.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_pixel(int x, int y, const Color&amp;)</code> /
+<code>Color get_pixel(int x, int y) const</code></td>
+<td>Pixel access (out-of-range clamped).</td>
+</tr>
+<tr class="even">
+<td><code>void set_pixelv(const Vector2&amp;, const Color&amp;)</code> /
+<code>Color get_pixelv(const Vector2&amp;) const</code></td>
+<td>Pixel access by Vector2.</td>
+</tr>
+<tr class="odd">
+<td><code>int get_width() const</code> / <code>get_height() const</code>
+/ <code>Vector2 get_size() const</code></td>
+<td>Size.</td>
+</tr>
+<tr class="even">
+<td><code>bool is_empty() const</code> /
+<code>is_invisible() const</code></td>
+<td>Empty.</td>
+</tr>
+<tr class="odd">
+<td><code>const uint8_t* get_data() const</code> /
+<code>size_t get_data_size() const</code> /
+<code>int get_bytes_per_pixel() const</code></td>
+<td>Raw RGBA (4 bytes/pixel, row-major, top-to-bottom).</td>
+</tr>
+<tr class="even">
+<td><code>int get_version() const</code></td>
+<td>Version (bumped on mutation).</td>
+</tr>
+<tr class="odd">
+<td><code>void flip_x()</code> / <code>flip_y()</code></td>
+<td>Flip.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="texture"><code>Texture</code></h2>
+<p>Base texture: wraps an <code>Image</code>, uploaded to the GPU by the
+renderer.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Texture()</code> / <code>~Texture()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>int get_flags() const</code> /
+<code>set_flags(int)</code></td>
+<td>Flags (default 4; bit 0 = filter, bit 1 = mipmaps).</td>
+</tr>
+<tr class="odd">
+<td><code>Vector2 get_size() const</code> /
+<code>int get_width() const</code> /
+<code>get_height() const</code></td>
+<td>Size (from image).</td>
+</tr>
+<tr class="even">
+<td><code>bool has_alpha() const</code></td>
+<td>Always true (RGBA).</td>
+</tr>
+<tr class="odd">
+<td><code>const Image* get_image_ptr() const</code></td>
+<td>Wrapped image.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="imagetexture"><code>ImageTexture</code></h3>
+<p>A <code>Texture</code> based on an <code>Image</code>.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void create(int width, int height, int flags = 4)</code></td>
+<td>Create empty texture of given size.</td>
+</tr>
+<tr class="even">
+<td><code>void create_from_image(const Ref&lt;Image&gt;&amp;, int flags = 4)</code></td>
+<td>Attach an image.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_data(const Ref&lt;Image&gt;&amp;)</code></td>
+<td>Replace the underlying image.</td>
+</tr>
+<tr class="even">
+<td><code>const Ref&lt;Image&gt;&amp; get_image() const</code></td>
+<td>The image.</td>
+</tr>
+<tr class="odd">
+<td><code>float get_lossy_quality() const</code> /
+<code>set_lossy_quality(float)</code></td>
+<td>Lossy quality (default 0.7; unused by renderer).</td>
+</tr>
+<tr class="even">
+<td><code>int get_storage() const</code> /
+<code>set_storage(int)</code></td>
+<td>Storage (default 0; unused).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_size_override(const Vector2&amp;)</code></td>
+<td>Size override (ignored).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="primitive-meshes">Primitive meshes</h2>
+<p>All are single-surface meshes with Godot 3.6 property names/defaults
+and per-vertex UVs. Each exposes <code>get_surface_count()</code> (=1),
+<code>get_vertex_count()</code>, <code>get_index_count()</code>, and
+<code>get_vertices()</code> / <code>get_normals()</code> /
+<code>get_indices()</code> / <code>get_uvs()</code>.</p>
+<h3 id="boxmesh"><code>BoxMesh</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>size</code></td>
+<td>Vector3</td>
+<td>(1,1,1)</td>
+<td><code>size</code></td>
+</tr>
+<tr class="even">
+<td><code>subdivisions</code></td>
+<td>int</td>
+<td>1</td>
+<td><code>subdivisions</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_size(const Vector3&amp;)</code> /
+<code>get_size()</code></td>
+<td>Size.</td>
+</tr>
+<tr class="even">
+<td><code>set_subdivisions(int)</code> /
+<code>get_subdivisions()</code></td>
+<td>Subdivisions.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="spheremesh"><code>SphereMesh</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>radius</code></td>
+</tr>
+<tr class="even">
+<td><code>height</code></td>
+<td>float</td>
+<td>2.0</td>
+<td><code>height</code></td>
+</tr>
+<tr class="odd">
+<td><code>is_hemisphere</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>is_hemisphere</code></td>
+</tr>
+<tr class="even">
+<td><code>radial_segments</code></td>
+<td>int</td>
+<td>64</td>
+<td><code>radial_segments</code></td>
+</tr>
+<tr class="odd">
+<td><code>rings</code></td>
+<td>int</td>
+<td>32</td>
+<td><code>rings</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_radius(float)</code> / <code>get_radius()</code></td>
+<td>Radius.</td>
+</tr>
+<tr class="even">
+<td><code>set_height(float)</code> / <code>get_height()</code></td>
+<td>Full height.</td>
+</tr>
+<tr class="odd">
+<td><code>set_is_hemisphere(bool)</code> /
+<code>get_is_hemisphere()</code></td>
+<td>Hemisphere.</td>
+</tr>
+<tr class="even">
+<td><code>set_radial_segments(int)</code> /
+<code>get_radial_segments()</code></td>
+<td>Radial segments.</td>
+</tr>
+<tr class="odd">
+<td><code>set_rings(int)</code> / <code>get_rings()</code></td>
+<td>Rings.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="planemesh"><code>PlaneMesh</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>size</code></td>
+<td>Vector2</td>
+<td>(2,2)</td>
+<td><code>size</code></td>
+</tr>
+<tr class="even">
+<td><code>subdivide_width</code></td>
+<td>int</td>
+<td>0</td>
+<td><code>subdivide_width</code></td>
+</tr>
+<tr class="odd">
+<td><code>subdivide_depth</code></td>
+<td>int</td>
+<td>0</td>
+<td><code>subdivide_depth</code></td>
+</tr>
+<tr class="even">
+<td><code>center_offset</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td><code>center_offset</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_size(const Vector2&amp;)</code> /
+<code>get_size()</code></td>
+<td>Width/depth.</td>
+</tr>
+<tr class="even">
+<td><code>set_subdivide_width(int)</code> /
+<code>get_subdivide_width()</code></td>
+<td>Subdivide width.</td>
+</tr>
+<tr class="odd">
+<td><code>set_subdivide_depth(int)</code> /
+<code>get_subdivide_depth()</code></td>
+<td>Subdivide depth.</td>
+</tr>
+<tr class="even">
+<td><code>set_center_offset(const Vector3&amp;)</code> /
+<code>get_center_offset()</code></td>
+<td>Center offset.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="capsulemesh"><code>CapsuleMesh</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>mid_height</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>mid_height</code></td>
+</tr>
+<tr class="even">
+<td><code>radial_segments</code></td>
+<td>int</td>
+<td>64</td>
+<td><code>radial_segments</code></td>
+</tr>
+<tr class="odd">
+<td><code>radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>radius</code></td>
+</tr>
+<tr class="even">
+<td><code>rings</code></td>
+<td>int</td>
+<td>8</td>
+<td><code>rings</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_mid_height(float)</code> /
+<code>get_mid_height()</code></td>
+<td>Cylindrical middle height (total = mid + 2·radius).</td>
+</tr>
+<tr class="even">
+<td><code>set_radial_segments(int)</code> /
+<code>get_radial_segments()</code></td>
+<td>Radial segments.</td>
+</tr>
+<tr class="odd">
+<td><code>set_radius(float)</code> / <code>get_radius()</code></td>
+<td>Radius.</td>
+</tr>
+<tr class="even">
+<td><code>set_rings(int)</code> / <code>get_rings()</code></td>
+<td>Rings.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cylindermesh"><code>CylinderMesh</code></h3>
+<p>Cylinder (or cone when a radius is 0).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>bottom_radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>bottom_radius</code></td>
+</tr>
+<tr class="even">
+<td><code>height</code></td>
+<td>float</td>
+<td>2.0</td>
+<td><code>height</code></td>
+</tr>
+<tr class="odd">
+<td><code>radial_segments</code></td>
+<td>int</td>
+<td>64</td>
+<td><code>radial_segments</code></td>
+</tr>
+<tr class="even">
+<td><code>rings</code></td>
+<td>int</td>
+<td>4</td>
+<td><code>rings</code></td>
+</tr>
+<tr class="odd">
+<td><code>top_radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>top_radius</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_bottom_radius(float)</code> /
+<code>get_bottom_radius()</code></td>
+<td>Bottom radius.</td>
+</tr>
+<tr class="even">
+<td><code>set_height(float)</code> / <code>get_height()</code></td>
+<td>Height.</td>
+</tr>
+<tr class="odd">
+<td><code>set_radial_segments(int)</code> /
+<code>get_radial_segments()</code></td>
+<td>Radial segments.</td>
+</tr>
+<tr class="even">
+<td><code>set_rings(int)</code> / <code>get_rings()</code></td>
+<td>Rings.</td>
+</tr>
+<tr class="odd">
+<td><code>set_top_radius(float)</code> /
+<code>get_top_radius()</code></td>
+<td>Top radius.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="torusmesh"><code>TorusMesh</code></h3>
+<p>Torus lying flat (hole along +Y).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>inner_radius</code></td>
+<td>float</td>
+<td>0.5</td>
+<td><code>inner_radius</code></td>
+</tr>
+<tr class="even">
+<td><code>outer_radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>outer_radius</code></td>
+</tr>
+<tr class="odd">
+<td><code>ring_segments</code></td>
+<td>int</td>
+<td>32</td>
+<td><code>ring_segments</code></td>
+</tr>
+<tr class="even">
+<td><code>rings</code></td>
+<td>int</td>
+<td>64</td>
+<td><code>rings</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_inner_radius(float)</code> /
+<code>get_inner_radius()</code></td>
+<td>Inner radius.</td>
+</tr>
+<tr class="even">
+<td><code>set_outer_radius(float)</code> /
+<code>get_outer_radius()</code></td>
+<td>Outer radius.</td>
+</tr>
+<tr class="odd">
+<td><code>set_ring_segments(int)</code> /
+<code>get_ring_segments()</code></td>
+<td>Tube cross-section segments.</td>
+</tr>
+<tr class="even">
+<td><code>set_rings(int)</code> / <code>get_rings()</code></td>
+<td>Slices around centerline.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="arraymesh"><code>ArrayMesh</code></h2>
+<p>A <code>Mesh</code> built from attribute arrays, one surface at a
+time. Produced by the OBJ/MTL importer; the natural choice for imported
+or procedurally assembled multi-material geometry.</p>
+<table>
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 57%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ArrayType</code></td>
+<td><code>ARRAY_VERTEX</code>=0, <code>ARRAY_NORMAL</code>=1,
+<code>ARRAY_TANGENT</code>=2, <code>ARRAY_COLOR</code>=3,
+<code>ARRAY_TEX_UV</code>=4, <code>ARRAY_TEX_UV2</code>=5,
+<code>ARRAY_BONES</code>=6, <code>ARRAY_WEIGHTS</code>=7,
+<code>ARRAY_INDEX</code>=8, <code>ARRAY_MAX</code>=9</td>
+</tr>
+<tr class="even">
+<td><code>BlendShapeMode</code></td>
+<td><code>BLEND_SHAPE_MODE_NORMALIZED</code>=0,
+<code>BLEND_SHAPE_MODE_RELATIVE</code>=1 (Godot default)</td>
+</tr>
+</tbody>
+</table>
+<p>Constants: <code>NO_INDEX_ARRAY = -1</code>,
+<code>ARRAY_WEIGHTS_SIZE = 4</code>.</p>
+<p><strong><code>SurfaceArrays</code></strong> — C++ equivalent of
+Godot’s <code>Array arrays</code> parameter; one field per
+<code>ArrayType</code> in enum order. <code>vertices</code> is
+mandatory; every other array is optional (empty = attribute absent).
+When <code>indices</code> is non-empty the surface is in index mode.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>vertices</code></td>
+<td><code>std::vector&lt;Vector3&gt;</code></td>
+<td><code>ARRAY_VERTEX</code></td>
+</tr>
+<tr class="even">
+<td><code>normals</code></td>
+<td><code>std::vector&lt;Vector3&gt;</code></td>
+<td><code>ARRAY_NORMAL</code></td>
+</tr>
+<tr class="odd">
+<td><code>tangents</code></td>
+<td><code>std::vector&lt;float&gt;</code></td>
+<td><code>ARRAY_TANGENT</code> (4 floats each)</td>
+</tr>
+<tr class="even">
+<td><code>colors</code></td>
+<td><code>std::vector&lt;Color&gt;</code></td>
+<td><code>ARRAY_COLOR</code></td>
+</tr>
+<tr class="odd">
+<td><code>uvs</code></td>
+<td><code>std::vector&lt;Vector2&gt;</code></td>
+<td><code>ARRAY_TEX_UV</code></td>
+</tr>
+<tr class="even">
+<td><code>uvs2</code></td>
+<td><code>std::vector&lt;Vector2&gt;</code></td>
+<td><code>ARRAY_TEX_UV2</code></td>
+</tr>
+<tr class="odd">
+<td><code>bones</code></td>
+<td><code>std::vector&lt;float&gt;</code></td>
+<td><code>ARRAY_BONES</code> (4 floats each)</td>
+</tr>
+<tr class="even">
+<td><code>weights</code></td>
+<td><code>std::vector&lt;float&gt;</code></td>
+<td><code>ARRAY_WEIGHTS</code> (4 floats each)</td>
+</tr>
+<tr class="odd">
+<td><code>indices</code></td>
+<td><code>std::vector&lt;int&gt;</code></td>
+<td><code>ARRAY_INDEX</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Error add_surface_from_arrays(PrimitiveType, const SurfaceArrays&amp;, int compress_flags = ARRAY_COMPRESS_DEFAULT)</code></td>
+<td>Create a new surface. OK, or ERR_INVALID_PARAMETER on bad data.</td>
+</tr>
+<tr class="even">
+<td><code>void clear_surfaces()</code></td>
+<td>Remove all surfaces.</td>
+</tr>
+<tr class="odd">
+<td><code>int surface_get_array_index_len(int) const</code></td>
+<td>Index array length.</td>
+</tr>
+<tr class="even">
+<td><code>int surface_get_array_len(int) const</code></td>
+<td>Vertex count.</td>
+</tr>
+<tr class="odd">
+<td><code>int surface_get_format(int) const</code></td>
+<td><code>ArrayFormat</code> mask of present arrays.</td>
+</tr>
+<tr class="even">
+<td><code>String surface_get_name(int) const</code> /
+<code>void surface_set_name(int, const String&amp;)</code></td>
+<td>Surface name.</td>
+</tr>
+<tr class="odd">
+<td><code>int surface_find_by_name(const String&amp;) const</code></td>
+<td>First surface with name, or -1.</td>
+</tr>
+<tr class="even">
+<td><code>void surface_remove(int)</code></td>
+<td>Remove a surface.</td>
+</tr>
+<tr class="odd">
+<td><code>PrimitiveType surface_get_primitive_type(int) const</code></td>
+<td>Surface primitive type.</td>
+</tr>
+<tr class="even">
+<td><code>Ref&lt;Material&gt; surface_get_material(int) const</code> /
+<code>void surface_set_material(int, const Ref&lt;Material&gt;&amp;)</code></td>
+<td>Per-surface material.</td>
+</tr>
+<tr class="odd">
+<td><code>void add_blend_shape(const String&amp;)</code> /
+<code>clear_blend_shapes()</code> /
+<code>int get_blend_shape_count() const</code> /
+<code>String get_blend_shape_name(int) const</code> /
+<code>void set_blend_shape_name(int, const String&amp;)</code></td>
+<td>Blend shapes (names only).</td>
+</tr>
+<tr class="even">
+<td><code>set_blend_shape_mode(BlendShapeMode)</code> /
+<code>get_blend_shape_mode()</code></td>
+<td>Blend shape mode.</td>
+</tr>
+<tr class="odd">
+<td><code>set_custom_aabb(const AABB&amp;)</code> /
+<code>get_custom_aabb()</code></td>
+<td>Custom AABB (frustum culling only).</td>
+</tr>
+<tr class="even">
+<td><code>int get_surface_count() const</code> /
+<code>size_t get_vertex_count() const</code> /
+<code>get_index_count() const</code></td>
+<td>Counts.</td>
+</tr>
+<tr class="odd">
+<td><code>get_vertices()</code> / <code>get_normals()</code> /
+<code>get_indices()</code> / <code>get_uvs()</code></td>
+<td>Surface-0 accessors.</td>
+</tr>
+<tr class="even">
+<td><code>get_surface_vertices(int)</code> /
+<code>get_surface_normals(int)</code> /
+<code>get_surface_indices(int)</code> /
+<code>get_surface_uvs(int)</code></td>
+<td>Per-surface accessors.</td>
+</tr>
+<tr class="odd">
+<td><code>AABB get_aabb() const</code></td>
+<td>Smallest AABB enclosing all surfaces.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="scene-nodes">Scene — Nodes</h1>
+<h2 id="node"><code>Node</code></h2>
+<p>Base class for all scene objects. Tree-owned: parent/children, name,
+groups, owner, <code>queue_free</code>, and <code>_process</code> /
+<code>_physics_process</code> callbacks.</p>
+<table>
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 57%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ProcessMode</code></td>
+<td><code>PROCESS_MODE_INHERIT</code>=0,
+<code>PROCESS_MODE_ALWAYS</code>=1,
+<code>PROCESS_MODE_PAUSABLE</code>=2</td>
+</tr>
+<tr class="even">
+<td><code>Notification</code></td>
+<td><code>NOTIFICATION_ENTER_TREE</code>=100,
+<code>NOTIFICATION_EXIT_TREE</code>=101,
+<code>NOTIFICATION_READY</code>=102,
+<code>NOTIFICATION_POST_ENTER_TREE</code>=103,
+<code>NOTIFICATION_POST_EXIT_TREE</code>=104,
+<code>NOTIFICATION_PAUSED</code>=105,
+<code>NOTIFICATION_UNPAUSED</code>=106</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Node()</code> / <code>~Node()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>String get_class_name() const</code></td>
+<td>“Node”.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_name(const String&amp;)</code> /
+<code>String get_name() const</code></td>
+<td>Name.</td>
+</tr>
+<tr class="even">
+<td><code>void set_filename(const String&amp;)</code> /
+<code>String get_filename() const</code></td>
+<td>File name (Godot <code>filename</code>).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_unique_name_in_owner(bool)</code> /
+<code>bool is_unique_name_in_owner() const</code></td>
+<td>Unique name in owner.</td>
+</tr>
+<tr class="even">
+<td><code>void set_physics_interpolation_mode(int)</code> /
+<code>int get_physics_interpolation_mode() const</code></td>
+<td>Physics interpolation mode (0 = off).</td>
+</tr>
+<tr class="odd">
+<td><code>void add_child(Node*, bool p_force_readable_name = false)</code></td>
+<td>Add child.</td>
+</tr>
+<tr class="even">
+<td><code>void remove_child(Node*)</code></td>
+<td>Remove child.</td>
+</tr>
+<tr class="odd">
+<td><code>Node* get_parent() const</code> /
+<code>const List&lt;Node*&gt;&amp; get_children() const</code></td>
+<td>Parent / children.</td>
+</tr>
+<tr class="even">
+<td><code>Node* get_child(int) const</code> /
+<code>int get_child_count() const</code></td>
+<td>Child by index / count.</td>
+</tr>
+<tr class="odd">
+<td><code>Node* find_node(const String&amp; mask, bool recursive = true, bool owned = true) const</code></td>
+<td>Find by name mask.</td>
+</tr>
+<tr class="even">
+<td><code>Node* find_parent(const String&amp; mask) const</code></td>
+<td>Find parent by name mask.</td>
+</tr>
+<tr class="odd">
+<td><code>NodePath get_path() const</code> /
+<code>NodePath get_path_to(Node*) const</code></td>
+<td>Path.</td>
+</tr>
+<tr class="even">
+<td><code>void set_owner(Node*)</code> /
+<code>Node* get_owner() const</code></td>
+<td>Owner.</td>
+</tr>
+<tr class="odd">
+<td><code>void add_to_group(const String&amp;, bool persistent = false)</code>
+/ <code>void remove_from_group(const String&amp;)</code> /
+<code>bool is_in_group(const String&amp;) const</code> /
+<code>const Set&lt;String&gt;&amp; get_groups() const</code></td>
+<td>Groups.</td>
+</tr>
+<tr class="even">
+<td><code>void set_process(bool)</code> /
+<code>bool is_processing() const</code></td>
+<td>Process on/off.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_process_priority(int)</code> /
+<code>int get_process_priority() const</code></td>
+<td>Process priority.</td>
+</tr>
+<tr class="even">
+<td><code>void set_physics_process(bool)</code> /
+<code>bool is_physics_processing() const</code></td>
+<td>Physics process on/off.</td>
+</tr>
+<tr class="odd">
+<td><code>set_process_input(bool)</code> /
+<code>is_processing_input()</code> /
+<code>set_process_unhandled_input(bool)</code> /
+<code>is_processing_unhandled_input()</code> /
+<code>set_process_unhandled_key_input(bool)</code> /
+<code>is_processing_unhandled_key_input()</code></td>
+<td>Input processing flags.</td>
+</tr>
+<tr class="even">
+<td><code>bool can_process() const</code></td>
+<td>Whether this node should process.</td>
+</tr>
+<tr class="odd">
+<td><code>float get_process_delta_time() const</code> /
+<code>float get_physics_process_delta_time() const</code></td>
+<td>Last delta.</td>
+</tr>
+<tr class="even">
+<td><code>void reset_physics_interpolation()</code></td>
+<td>Reset physics interpolation.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_pause_mode(ProcessMode)</code> /
+<code>ProcessMode get_pause_mode() const</code></td>
+<td>Pause mode.</td>
+</tr>
+<tr class="even">
+<td><code>bool is_inside_tree() const</code> /
+<code>bool is_ready() const</code></td>
+<td>Tree state.</td>
+</tr>
+<tr class="odd">
+<td><code>void queue_free()</code></td>
+<td>Deferred delete.</td>
+</tr>
+<tr class="even">
+<td><code>virtual void _enter_tree()</code> / <code>_exit_tree()</code>
+/ <code>_ready()</code> / <code>_process(float)</code> /
+<code>_physics_process(float)</code></td>
+<td>Lifecycle / process callbacks (override).</td>
+</tr>
+<tr class="odd">
+<td><code>virtual void _input(const SDLWindow::InputState&amp;)</code> /
+<code>_unhandled_input(const SDLWindow::InputState&amp;)</code> /
+<code>_unhandled_key_input(const SDLWindow::InputState&amp;)</code></td>
+<td>Input callbacks (override).</td>
+</tr>
+<tr class="even">
+<td><code>void set_tree(SceneTree*)</code> /
+<code>SceneTree* get_tree() const</code></td>
+<td>Tree reference.</td>
+</tr>
+<tr class="odd">
+<td><code>void process(float)</code> /
+<code>void physics_process(float)</code></td>
+<td>Process (called by SceneTree).</td>
+</tr>
+<tr class="even">
+<td><code>void notification(int)</code></td>
+<td>Notification.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="nodepath"><code>NodePath</code></h3>
+<p>Path to a node in the scene tree.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>NodePath()</code> /
+<code>NodePath(const String&amp; path)</code></td>
+<td>Construct (parses path).</td>
+</tr>
+<tr class="even">
+<td><code>String string() const</code> /
+<code>bool is_empty() const</code></td>
+<td>String form / empty.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="scenetree"><code>SceneTree</code></h2>
+<p>Manages the active scene. Not a resource; the application owns the
+instance.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SceneTree()</code> / <code>~SceneTree()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>static SceneTree* get_singleton()</code></td>
+<td>Active tree (Engine-registered, else a standalone fallback).</td>
+</tr>
+<tr class="odd">
+<td><code>static void set_active_tree(SceneTree*)</code></td>
+<td>Register the active tree (nullptr to unregister).</td>
+</tr>
+<tr class="even">
+<td><code>static SceneTree* get_active_tree()</code></td>
+<td>Active tree.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_root(Node*)</code> /
+<code>Node* get_root() const</code></td>
+<td>Root node.</td>
+</tr>
+<tr class="even">
+<td><code>void process(float)</code> /
+<code>void physics_process(float)</code></td>
+<td>Process the tree.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_pause(bool)</code> /
+<code>bool is_paused() const</code></td>
+<td>Pause.</td>
+</tr>
+<tr class="even">
+<td><code>void set_auto_accept_quit(bool)</code> /
+<code>bool is_auto_accept_quit() const</code></td>
+<td>Accept quit signal (default true).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_debug_collisions_hint(bool)</code> /
+<code>is_debug_collisions_hint()</code></td>
+<td>Debug collisions (default false).</td>
+</tr>
+<tr class="even">
+<td><code>void set_debug_navigation_hint(bool)</code> /
+<code>is_debug_navigation_hint()</code></td>
+<td>Debug navigation (default false).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_physics_interpolation(bool)</code> /
+<code>is_physics_interpolation()</code></td>
+<td>Physics interpolation (default false).</td>
+</tr>
+<tr class="even">
+<td><code>void set_quit_on_go_back(bool)</code> /
+<code>is_quit_on_go_back()</code></td>
+<td>Quit on go-back (default true).</td>
+</tr>
+<tr class="odd">
+<td><code>Node* get_node(const NodePath&amp;) const</code></td>
+<td>Get node by path.</td>
+</tr>
+<tr class="even">
+<td><code>List&lt;Node*&gt; get_nodes_in_group(const String&amp;) const</code></td>
+<td>Nodes in a group.</td>
+</tr>
+<tr class="odd">
+<td><code>void dispatch_input(const SDLWindow::InputState&amp;)</code></td>
+<td>Dispatch polled input (root first, then depth-first).</td>
+</tr>
+<tr class="even">
+<td><code>void queue_node_for_free(Node*)</code></td>
+<td>Queue a node for deferred deletion.</td>
+</tr>
+<tr class="odd">
+<td><code>void _process_queued_frees()</code></td>
+<td>Process queued frees at end of frame.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="spatial"><code>Spatial</code></h2>
+<p>Base class for all 3D nodes.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Spatial()</code> / <code>~Spatial()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_transform(const Transform3D&amp;)</code> /
+<code>Transform3D get_transform() const</code></td>
+<td>Local transform.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_position(const Vector3&amp;)</code> /
+<code>Vector3 get_position() const</code></td>
+<td>Position.</td>
+</tr>
+<tr class="even">
+<td><code>void set_rotation(const Vector3&amp;)</code> /
+<code>Vector3 get_rotation() const</code></td>
+<td>Rotation (Euler, radians).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_rotation_degrees(const Vector3&amp;)</code> /
+<code>Vector3 get_rotation_degrees() const</code></td>
+<td>Rotation in degrees.</td>
+</tr>
+<tr class="even">
+<td><code>void set_scale(const Vector3&amp;)</code> /
+<code>Vector3 get_scale() const</code></td>
+<td>Scale.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_global_transform(const Transform3D&amp;)</code> /
+<code>Transform3D get_global_transform() const</code></td>
+<td>Global transform.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 get_global_position() const</code> /
+<code>get_global_rotation() const</code></td>
+<td>Global position / rotation.</td>
+</tr>
+<tr class="odd">
+<td><code>void translate(const Vector3&amp;)</code> /
+<code>global_translate(const Vector3&amp;)</code></td>
+<td>Translate.</td>
+</tr>
+<tr class="even">
+<td><code>void rotate(const Vector3&amp; axis, float angle)</code> /
+<code>global_rotate(const Vector3&amp; axis, float angle)</code></td>
+<td>Rotate about axis.</td>
+</tr>
+<tr class="odd">
+<td><code>rotate_x(float)</code> / <code>rotate_y(float)</code> /
+<code>rotate_z(float)</code></td>
+<td>Rotate about axis.</td>
+</tr>
+<tr class="even">
+<td><code>void rotate_object_local(const Vector3&amp; axis, float angle)</code></td>
+<td>Rotate object-local.</td>
+</tr>
+<tr class="odd">
+<td><code>void scale_object_local(const Vector3&amp; scale)</code></td>
+<td>Scale object-local.</td>
+</tr>
+<tr class="even">
+<td><code>void look_at(const Vector3&amp; target, const Vector3&amp; up = AXIS_Y)</code></td>
+<td>Look at target.</td>
+</tr>
+<tr class="odd">
+<td><code>void look_at_from_position(const Vector3&amp; position, const Vector3&amp; target, const Vector3&amp; up = AXIS_Y)</code></td>
+<td>Look at from position.</td>
+</tr>
+<tr class="even">
+<td><code>void set_visible(bool)</code> /
+<code>bool is_visible() const</code> / <code>show()</code> /
+<code>hide()</code></td>
+<td>Visibility.</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_visible_in_tree() const</code></td>
+<td>Visible in tree.</td>
+</tr>
+<tr class="even">
+<td><code>void set_as_toplevel(bool)</code> /
+<code>bool is_set_as_toplevel() const</code></td>
+<td>Toplevel mode.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_notify_transform(bool)</code> /
+<code>is_transform_notification_enabled()</code> /
+<code>set_notify_local_transform(bool)</code> /
+<code>is_local_transform_notification_enabled()</code></td>
+<td>Transform notifications.</td>
+</tr>
+<tr class="even">
+<td><code>void set_lod_range(float)</code> /
+<code>float get_lod_range() const</code></td>
+<td>LOD range (default 10.0).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_merging_mode(MergingMode)</code> /
+<code>MergingMode get_merging_mode() const</code></td>
+<td>Merging mode.</td>
+</tr>
+<tr class="even">
+<td><code>Spatial* get_parent_spatial() const</code></td>
+<td>Nearest Spatial parent.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 to_global(const Vector3&amp; local) const</code> /
+<code>Vector3 to_local(const Vector3&amp; global) const</code></td>
+<td>Coordinate conversion.</td>
+</tr>
+<tr class="even">
+<td><code>void set_identity()</code></td>
+<td>Reset transform.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="camera"><code>Camera</code></h2>
+<p>Defines the viewpoint used by a <code>Viewport</code>.</p>
+<table>
+<colgroup>
+<col style="width: 31%" />
+<col style="width: 18%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>projection</code></td>
+<td>ProjectionType</td>
+<td><code>PROJECTION_PERSPECTIVE</code></td>
+<td><code>projection_mode</code></td>
+</tr>
+<tr class="even">
+<td><code>fov</code></td>
+<td>float</td>
+<td>70.0 (deg)</td>
+<td><code>fov</code></td>
+</tr>
+<tr class="odd">
+<td><code>near_clip</code></td>
+<td>float</td>
+<td>0.05</td>
+<td><code>near</code></td>
+</tr>
+<tr class="even">
+<td><code>far_clip</code></td>
+<td>float</td>
+<td>100.0</td>
+<td><code>far</code></td>
+</tr>
+<tr class="odd">
+<td><code>ortho_size</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>size</code></td>
+</tr>
+<tr class="even">
+<td><code>affect_lod</code></td>
+<td>bool</td>
+<td>true</td>
+<td><code>affect_lod</code></td>
+</tr>
+<tr class="odd">
+<td><code>cull_mask</code></td>
+<td>int</td>
+<td>1048575</td>
+<td><code>cull_mask</code></td>
+</tr>
+<tr class="even">
+<td><code>current</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>current</code></td>
+</tr>
+<tr class="odd">
+<td><code>doppler_tracking</code></td>
+<td>int</td>
+<td>0</td>
+<td><code>doppler_tracking</code></td>
+</tr>
+<tr class="even">
+<td><code>frustum_offset</code></td>
+<td>Vector2</td>
+<td>(0,0)</td>
+<td><code>frustum_offset</code></td>
+</tr>
+<tr class="odd">
+<td><code>h_offset</code> / <code>v_offset</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>h_offset</code> / <code>v_offset</code></td>
+</tr>
+<tr class="even">
+<td><code>keep_aspect</code></td>
+<td>int</td>
+<td>1</td>
+<td><code>keep_aspect</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ProjectionType</code>: <code>PROJECTION_PERSPECTIVE</code>=0,
+<code>PROJECTION_ORTHOGONAL</code>=1.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_projection(ProjectionType)</code> /
+<code>get_projection()</code></td>
+<td>Projection mode.</td>
+</tr>
+<tr class="even">
+<td><code>set_fov(float)</code> / <code>get_fov()</code></td>
+<td>Vertical FOV (degrees).</td>
+</tr>
+<tr class="odd">
+<td><code>set_near(float)</code> / <code>get_near()</code> /
+<code>set_far(float)</code> / <code>get_far()</code></td>
+<td>Near/far planes.</td>
+</tr>
+<tr class="even">
+<td><code>set_size(float)</code> / <code>get_size()</code></td>
+<td>Ortho vertical extent.</td>
+</tr>
+<tr class="odd">
+<td><code>set_affect_lod(bool)</code> /
+<code>is_affect_lod()</code></td>
+<td>Affect LOD.</td>
+</tr>
+<tr class="even">
+<td><code>set_cull_mask(int)</code> / <code>get_cull_mask()</code></td>
+<td>Cull mask.</td>
+</tr>
+<tr class="odd">
+<td><code>set_current(bool)</code> / <code>is_current()</code></td>
+<td>Current camera.</td>
+</tr>
+<tr class="even">
+<td><code>set_doppler_tracking(int)</code> /
+<code>get_doppler_tracking()</code></td>
+<td>Doppler tracking.</td>
+</tr>
+<tr class="odd">
+<td><code>set_frustum_offset(const Vector2&amp;)</code> /
+<code>get_frustum_offset()</code></td>
+<td>Frustum offset.</td>
+</tr>
+<tr class="even">
+<td><code>set_h_offset(float)</code> / <code>get_h_offset()</code> /
+<code>set_v_offset(float)</code> / <code>get_v_offset()</code></td>
+<td>View offsets.</td>
+</tr>
+<tr class="odd">
+<td><code>set_keep_aspect(int)</code> /
+<code>get_keep_aspect()</code></td>
+<td>Keep aspect.</td>
+</tr>
+<tr class="even">
+<td><code>Transform3D get_view_transform() const</code></td>
+<td>View matrix (world → camera).</td>
+</tr>
+<tr class="odd">
+<td><code>Matrix get_projection_matrix(float aspect) const</code></td>
+<td>Projection matrix for current settings + aspect.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="light"><code>Light</code></h2>
+<p>Abstract base for all light nodes. Inherits <code>Spatial</code>
+(world position + direction = local −Z). Carries common light
+parameters; concrete lights override <code>to_light_info()</code>.</p>
+<h3 id="lightinfo"><code>LightInfo</code></h3>
+<p>Renderer-oriented description of one light.</p>
+<table>
+<colgroup>
+<col style="width: 22%" />
+<col style="width: 19%" />
+<col style="width: 29%" />
+<col style="width: 29%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>type</code></td>
+<td>int</td>
+<td>0</td>
+<td>0 = directional, 1 = omni, 2 = spotlight</td>
+</tr>
+<tr class="even">
+<td><code>position</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td>World-space origin (omni/spot only)</td>
+</tr>
+<tr class="odd">
+<td><code>direction</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td>World-space: directional = toward light; spotlight = cone axis</td>
+</tr>
+<tr class="even">
+<td><code>color</code></td>
+<td>Color</td>
+<td>black</td>
+<td><code>light_color * light_energy</code></td>
+</tr>
+<tr class="odd">
+<td><code>range</code></td>
+<td>float</td>
+<td>0.0</td>
+<td>Range in world units (0 = infinite)</td>
+</tr>
+<tr class="even">
+<td><code>cos_angle</code></td>
+<td>float</td>
+<td>1.0</td>
+<td>Spotlight cos(half-angle); 1.0 = no cone</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Light()</code> / <code>~Light()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 get_world_emit_direction() const</code></td>
+<td>World-space emit direction (local −Z).</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 get_world_position() const</code></td>
+<td>World-space origin.</td>
+</tr>
+<tr class="even">
+<td><code>virtual LightInfo to_light_info() const = 0</code></td>
+<td>Convert to renderer LightInfo.</td>
+</tr>
+</tbody>
+</table>
+<p>Common light parameters (Godot defaults) with accessors:</p>
+<table>
+<colgroup>
+<col style="width: 31%" />
+<col style="width: 18%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>editor_only</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>editor_only</code></td>
+</tr>
+<tr class="even">
+<td><code>light_bake_mode</code></td>
+<td>int</td>
+<td>0</td>
+<td><code>bake_mode</code></td>
+</tr>
+<tr class="odd">
+<td><code>light_color</code></td>
+<td>Color</td>
+<td>white</td>
+<td><code>light_color</code></td>
+</tr>
+<tr class="even">
+<td><code>light_cull_mask</code></td>
+<td>int</td>
+<td>0xFFFFFFFF</td>
+<td><code>light_cull_mask</code></td>
+</tr>
+<tr class="odd">
+<td><code>light_energy</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>light_energy</code></td>
+</tr>
+<tr class="even">
+<td><code>light_indirect_energy</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>light_indirect_energy</code></td>
+</tr>
+<tr class="odd">
+<td><code>light_negative</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>light_negative</code></td>
+</tr>
+<tr class="even">
+<td><code>light_size</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>light_size</code></td>
+</tr>
+<tr class="odd">
+<td><code>light_specular</code></td>
+<td>float</td>
+<td>0.5</td>
+<td><code>light_specular</code></td>
+</tr>
+<tr class="even">
+<td><code>shadow_bias</code></td>
+<td>float</td>
+<td>0.15</td>
+<td><code>shadow_bias</code></td>
+</tr>
+<tr class="odd">
+<td><code>shadow_color</code></td>
+<td>Color</td>
+<td>black</td>
+<td><code>shadow_color</code></td>
+</tr>
+<tr class="even">
+<td><code>shadow_contact</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>shadow_contact</code></td>
+</tr>
+<tr class="odd">
+<td><code>shadow_enabled</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>shadow_enabled</code></td>
+</tr>
+<tr class="even">
+<td><code>shadow_reverse_cull_face</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>shadow_reverse_cull_face</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_light_color(const Color&amp;)</code> /
+<code>get_light_color()</code></td>
+<td>Light color.</td>
+</tr>
+<tr class="even">
+<td><code>set_light_energy(float)</code> /
+<code>get_light_energy()</code></td>
+<td>Light energy.</td>
+</tr>
+<tr class="odd">
+<td><code>set_light_bake_mode(int)</code> /
+<code>get_light_bake_mode()</code></td>
+<td>Bake mode.</td>
+</tr>
+<tr class="even">
+<td><code>set_light_cull_mask(int)</code> /
+<code>get_light_cull_mask()</code></td>
+<td>Cull mask.</td>
+</tr>
+<tr class="odd">
+<td><code>set_light_size(float)</code> /
+<code>get_light_size()</code></td>
+<td>Light size.</td>
+</tr>
+<tr class="even">
+<td><code>set_light_specular(float)</code> /
+<code>get_light_specular()</code></td>
+<td>Specular.</td>
+</tr>
+<tr class="odd">
+<td><code>set_shadow_enabled(bool)</code> /
+<code>is_shadow_enabled()</code></td>
+<td>Shadow on/off.</td>
+</tr>
+<tr class="even">
+<td><code>set_shadow_bias(float)</code> /
+<code>get_shadow_bias()</code></td>
+<td>Shadow bias.</td>
+</tr>
+<tr class="odd">
+<td><code>set_shadow_color(const Color&amp;)</code> /
+<code>get_shadow_color()</code></td>
+<td>Shadow color.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="directionallight"><code>DirectionalLight</code></h3>
+<p>Infinite parallel-ray light (sun/moon). Only direction matters.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>DirectionalLight()</code> /
+<code>~DirectionalLight()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>LightInfo to_light_info() const override</code></td>
+<td>type=0, direction = toward light.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="omnilight"><code>OmniLight</code></h3>
+<p>Omnidirectional point light with distance attenuation.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>omni_attenuation</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>attenuation</code></td>
+</tr>
+<tr class="even">
+<td><code>omni_range</code></td>
+<td>float</td>
+<td>5.0</td>
+<td><code>range</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_omni_attenuation(float)</code> /
+<code>get_omni_attenuation()</code></td>
+<td>Attenuation exponent.</td>
+</tr>
+<tr class="even">
+<td><code>set_omni_range(float)</code> /
+<code>get_omni_range()</code></td>
+<td>Range.</td>
+</tr>
+<tr class="odd">
+<td><code>LightInfo to_light_info() const override</code></td>
+<td>type=1.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="spotlight"><code>Spotlight</code></h3>
+<p>Cone-shaped light.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>spot_angle</code></td>
+<td>float</td>
+<td>45.0 (deg)</td>
+<td><code>spot_angle</code></td>
+</tr>
+<tr class="even">
+<td><code>spot_angle_attenuation</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>spot_angle_attenuation</code></td>
+</tr>
+<tr class="odd">
+<td><code>spot_attenuation</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>attenuation</code></td>
+</tr>
+<tr class="even">
+<td><code>spot_range</code></td>
+<td>float</td>
+<td>5.0</td>
+<td><code>range</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>set_spot_angle(float)</code> /
+<code>get_spot_angle()</code></td>
+<td>Cone half-angle (degrees).</td>
+</tr>
+<tr class="even">
+<td><code>set_spot_angle_attenuation(float)</code> /
+<code>get_spot_angle_attenuation()</code></td>
+<td>Cone edge attenuation.</td>
+</tr>
+<tr class="odd">
+<td><code>set_spot_attenuation(float)</code> /
+<code>get_spot_attenuation()</code></td>
+<td>Distance attenuation.</td>
+</tr>
+<tr class="even">
+<td><code>set_spot_range(float)</code> /
+<code>get_spot_range()</code></td>
+<td>Range.</td>
+</tr>
+<tr class="odd">
+<td><code>LightInfo to_light_info() const override</code></td>
+<td>type=2, cone axis + cos_angle.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="meshinstance"><code>MeshInstance</code></h2>
+<p>Displays a mesh in 3D space.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>MeshInstance()</code> / <code>~MeshInstance()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_mesh(const Ref&lt;Mesh&gt;&amp;)</code> /
+<code>Ref&lt;Mesh&gt; get_mesh() const</code></td>
+<td>Mesh.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_surface_material(const Ref&lt;Material&gt;&amp;)</code>
+/ <code>Ref&lt;Material&gt; get_surface_material() const</code></td>
+<td>Surface material override (single slot).</td>
+</tr>
+<tr class="even">
+<td><code>void set_texture(const Ref&lt;Texture&gt;&amp;)</code> /
+<code>Ref&lt;Texture&gt; get_texture() const</code></td>
+<td>Texture (single slot).</td>
+</tr>
+<tr class="odd">
+<td><code>set_cast_shadow(CastingMode)</code> /
+<code>get_cast_shadow()</code></td>
+<td>Casting mode.</td>
+</tr>
+<tr class="even">
+<td><code>set_receive_shadow(bool)</code> /
+<code>has_receive_shadow()</code></td>
+<td>Receive shadow.</td>
+</tr>
+<tr class="odd">
+<td><code>set_software_skinning_transform_normals(bool)</code> /
+<code>is_software_skinning_transform_normals()</code></td>
+<td>Software skinning normals (default true).</td>
+</tr>
+</tbody>
+</table>
+<p><code>CastingMode</code>: <code>CASTING_SHADOWS_DISABLED</code>=0,
+<code>CASTING_SHADOWS_OMNI</code>=1,
+<code>CASTING_SHADOWS_DIRECTIONAL</code>=2.</p>
+<h2 id="lod"><code>LOD</code></h2>
+<p>Discrete level-of-detail. Automatically shows/hides
+<code>Spatial</code> children based on camera distance. Children occupy
+cumulative distance bands (each band’s width is the child’s
+<code>lod_range</code>, default 10). Exactly one child visible at any
+distance.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>LOD()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_hysteresis(float)</code> /
+<code>float get_hysteresis() const</code></td>
+<td>Hysteresis (default 1.0).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_lod_priority(int)</code> /
+<code>int get_lod_priority() const</code></td>
+<td>Update rate (default 0 = every frame).</td>
+</tr>
+<tr class="even">
+<td><code>int get_current_level() const</code></td>
+<td>Current level index, or -1 if all hidden.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="viewport"><code>Viewport</code></h2>
+<p>Renders its subtree through a pluggable <code>Renderer</code>. The
+root viewport owns the window’s renderer; child scenes hang off it.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Viewport()</code> / <code>~Viewport()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void attach_renderer(std::unique_ptr&lt;Renderer&gt;)</code></td>
+<td>Attach a rendering backend (takes ownership).</td>
+</tr>
+<tr class="odd">
+<td><code>Renderer* get_renderer() const</code></td>
+<td>Renderer.</td>
+</tr>
+<tr class="even">
+<td><code>Error initialize_rendering(int width, int height)</code></td>
+<td>Compile programs / set up fixed state.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_clear_color(const Color&amp;)</code> /
+<code>Color get_clear_color() const</code></td>
+<td>Clear color (default (0.25,0.30,0.35)).</td>
+</tr>
+<tr class="even">
+<td><code>void update_viewport_size(int width, int height)</code></td>
+<td>Update size (call after resize).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_camera(Camera*)</code> /
+<code>Camera* get_camera() const</code></td>
+<td>Camera (explicit, else first in subtree).</td>
+</tr>
+<tr class="even">
+<td><code>void render_frame()</code></td>
+<td>Render one frame.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="physics">Physics</h1>
+<h2 id="shape"><code>Shape</code></h2>
+<p>Base class for collision shapes. Shapes are resources, so one shape
+can be shared by several bodies.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>margin</code></td>
+<td>float</td>
+<td>0.04</td>
+<td><code>margin</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_margin(float)</code> /
+<code>float get_margin() const</code></td>
+<td>Collision margin.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="boxshape"><code>BoxShape</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>extents</code></td>
+<td>Vector3</td>
+<td>(1,1,1)</td>
+<td><code>extents</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_extents(const Vector3&amp;)</code> /
+<code>const Vector3&amp; get_extents() const</code></td>
+<td>Half extents (full size = 2×extents).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sphereshape"><code>SphereShape</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>radius</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_radius(float)</code> /
+<code>float get_radius() const</code></td>
+<td>Radius.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="capsuleshape"><code>CapsuleShape</code></h3>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>height</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>height</code></td>
+</tr>
+<tr class="even">
+<td><code>radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>radius</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_height(float)</code> /
+<code>float get_height() const</code></td>
+<td>Cylindrical middle height (total = height + 2·radius).</td>
+</tr>
+<tr class="even">
+<td><code>void set_radius(float)</code> /
+<code>float get_radius() const</code></td>
+<td>Radius.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="cylindershape"><code>CylinderShape</code></h3>
+<p>Cylinder centered on origin, axis along Y.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>height</code></td>
+<td>float</td>
+<td>2.0</td>
+<td><code>height</code></td>
+</tr>
+<tr class="even">
+<td><code>radius</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>radius</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_height(float)</code> /
+<code>float get_height() const</code></td>
+<td>Full height.</td>
+</tr>
+<tr class="even">
+<td><code>void set_radius(float)</code> /
+<code>float get_radius() const</code></td>
+<td>Radius.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="collisionobject"><code>CollisionObject</code></h2>
+<p>Base class for physics objects. Inherits <code>Spatial</code>;
+carries collision layer/mask plus the shape-owner machinery.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>collision_layer</code></td>
+<td>int</td>
+<td>1</td>
+<td><code>collision_layer</code></td>
+</tr>
+<tr class="even">
+<td><code>collision_mask</code></td>
+<td>int</td>
+<td>1</td>
+<td><code>collision_mask</code></td>
+</tr>
+<tr class="odd">
+<td><code>input_capture_on_drag</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>input_capture_on_drag</code></td>
+</tr>
+<tr class="even">
+<td><code>input_ray_pickable</code></td>
+<td>bool</td>
+<td>true</td>
+<td><code>input_ray_pickable</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>get_collision_layer()</code> /
+<code>set_collision_layer(int)</code> /
+<code>get_collision_mask()</code> /
+<code>set_collision_mask(int)</code></td>
+<td>Layer/mask.</td>
+</tr>
+<tr class="even">
+<td><code>get_collision_layer_bit(int)</code> /
+<code>set_collision_layer_bit(int, bool)</code> /
+<code>get_collision_mask_bit(int)</code> /
+<code>set_collision_mask_bit(int, bool)</code></td>
+<td>Bit access.</td>
+</tr>
+<tr class="odd">
+<td><code>get_input_capture_on_drag()</code> /
+<code>set_input_capture_on_drag(bool)</code> /
+<code>get_input_ray_pickable()</code> /
+<code>set_input_ray_pickable(bool)</code></td>
+<td>Input pickability.</td>
+</tr>
+<tr class="even">
+<td><code>int create_shape_owner()</code></td>
+<td>Create a shape owner (id starts at 1).</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_shape_owner(int) const</code></td>
+<td>Is shape owner.</td>
+</tr>
+<tr class="even">
+<td><code>shape_owner_add_shape(int, const Ref&lt;Shape&gt;&amp;)</code>
+/
+<code>shape_owner_remove_shape(int, const Ref&lt;Shape&gt;&amp;)</code></td>
+<td>Add/remove shape.</td>
+</tr>
+<tr class="odd">
+<td><code>Ref&lt;Shape&gt; shape_owner_get_shape(int, int) const</code>
+/ <code>int shape_owner_get_shape_count(int) const</code></td>
+<td>Get shape / count.</td>
+</tr>
+<tr class="even">
+<td><code>shape_owner_set_transform(int, const Transform3D&amp;)</code>
+/ <code>shape_owner_get_transform(int) const</code></td>
+<td>Owner transform.</td>
+</tr>
+<tr class="odd">
+<td><code>shape_owner_set_disabled(int, bool)</code> /
+<code>is_shape_owner_disabled(int) const</code></td>
+<td>Disable owner.</td>
+</tr>
+<tr class="even">
+<td><code>void shape_owner_clear_shapes(int)</code></td>
+<td>Clear shapes.</td>
+</tr>
+<tr class="odd">
+<td><code>void remove_shape_owner(int)</code></td>
+<td>Remove a shape owner.</td>
+</tr>
+<tr class="even">
+<td><code>std::vector&lt;ShapeEntry&gt; get_shape_entries() const</code></td>
+<td>Flat (shape, local_transform) pairs.</td>
+</tr>
+<tr class="odd">
+<td><code>std::vector&lt;Ref&lt;Shape&gt;&gt; get_shapes() const</code></td>
+<td>Flat shape list.</td>
+</tr>
+</tbody>
+</table>
+<p><code>ShapeEntry</code> —
+<code>{ Ref&lt;Shape&gt; shape; Transform3D transform{identity}; }</code>.</p>
+<h2 id="collisionshape"><code>CollisionShape</code></h2>
+<p>A node that holds a collision <code>Shape</code> resource. Inherits
+<code>Spatial</code> (like Godot 3.6). Normally a child of a
+<code>PhysicsBody</code>; while in the tree it registers itself as a
+shape owner of its <code>CollisionObject</code> parent. The node’s
+transform is the shape’s local offset/rotation.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>CollisionShape()</code> / <code>~CollisionShape()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_shape(const Ref&lt;Shape&gt;&amp;)</code> /
+<code>Ref&lt;Shape&gt; get_shape() const</code></td>
+<td>Shape resource.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_disabled(bool)</code> /
+<code>bool is_disabled() const</code></td>
+<td>Disabled flag.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="physicsbody"><code>PhysicsBody</code></h2>
+<p>Base class for all physics bodies. Inherits
+<code>CollisionObject</code>. Carries a primary shape plus
+CollisionShape children; shared friction/bounce.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>friction</code></td>
+<td>float</td>
+<td>0.5</td>
+<td><code>friction</code></td>
+</tr>
+<tr class="even">
+<td><code>bounce</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>bounce</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>PhysicsBody()</code> / <code>~PhysicsBody()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>virtual bool is_dynamic() const</code></td>
+<td>True for RigidBody.</td>
+</tr>
+<tr class="odd">
+<td><code>virtual float get_mass() const</code></td>
+<td>Mass (kg) (overridden by RigidBody).</td>
+</tr>
+<tr class="even">
+<td><code>void set_shape(const Ref&lt;Shape&gt;&amp;)</code> /
+<code>Ref&lt;Shape&gt; get_shape() const</code> /
+<code>void clear_shape()</code></td>
+<td>Primary shape.</td>
+</tr>
+<tr class="odd">
+<td><code>float get_friction() const</code> /
+<code>set_friction(float)</code></td>
+<td>Friction.</td>
+</tr>
+<tr class="even">
+<td><code>float get_bounce() const</code> /
+<code>set_bounce(float)</code></td>
+<td>Bounce.</td>
+</tr>
+<tr class="odd">
+<td><code>std::vector&lt;ShapeEntry&gt; collect_shapes() const</code></td>
+<td>All shapes + local transforms.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="rigidbody"><code>RigidBody</code></h2>
+<p>Dynamically simulated body. The node owns the physics properties;
+while in the tree the PhysicsServer keeps its Bullet body in sync. The
+node is <strong>not</strong> the source of truth for dynamic bodies.</p>
+<table>
+<colgroup>
+<col style="width: 31%" />
+<col style="width: 18%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>mass</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>mass</code></td>
+</tr>
+<tr class="even">
+<td><code>constant_linear_velocity</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td><code>constant_linear_velocity</code></td>
+</tr>
+<tr class="odd">
+<td><code>constant_angular_velocity</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td><code>constant_angular_velocity</code></td>
+</tr>
+<tr class="even">
+<td><code>linear_damping</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>linear_damping</code></td>
+</tr>
+<tr class="odd">
+<td><code>angular_damping</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>angular_damping</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>RigidBody()</code> / <code>~RigidBody()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_mass(float)</code> /
+<code>float get_mass() const override</code></td>
+<td>Mass (kg).</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_dynamic() const override</code></td>
+<td>True.</td>
+</tr>
+<tr class="even">
+<td><code>set_constant_linear_velocity(const Vector3&amp;)</code> /
+<code>get_constant_linear_velocity()</code></td>
+<td>Constant linear velocity.</td>
+</tr>
+<tr class="odd">
+<td><code>set_constant_angular_velocity(const Vector3&amp;)</code> /
+<code>get_constant_angular_velocity()</code></td>
+<td>Constant angular velocity.</td>
+</tr>
+<tr class="even">
+<td><code>set_linear_damping(float)</code> /
+<code>get_linear_damping()</code></td>
+<td>Linear damping.</td>
+</tr>
+<tr class="odd">
+<td><code>set_angular_damping(float)</code> /
+<code>get_angular_damping()</code></td>
+<td>Angular damping.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 get_velocity() const</code></td>
+<td>Linear velocity (world-space).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="staticbody"><code>StaticBody</code></h2>
+<p>A body that doesn’t move under physics simulation. Useful for floors
+and walls. Never simulated, but participates in collision as a
+solid.</p>
+<table>
+<colgroup>
+<col style="width: 31%" />
+<col style="width: 18%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>constant_linear_velocity</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td><code>constant_linear_velocity</code></td>
+</tr>
+<tr class="even">
+<td><code>constant_angular_velocity</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td><code>constant_angular_velocity</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>StaticBody()</code> / <code>~StaticBody()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>set_constant_linear_velocity(const Vector3&amp;)</code> /
+<code>get_constant_linear_velocity()</code></td>
+<td>Velocity set each step.</td>
+</tr>
+<tr class="odd">
+<td><code>set_constant_angular_velocity(const Vector3&amp;)</code> /
+<code>get_constant_angular_velocity()</code></td>
+<td>Angular velocity set each step.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="kinematicbody"><code>KinematicBody</code></h2>
+<p>User-controlled body. Not affected by physics; to other bodies it
+behaves like a static body. The node’s transform is the source of
+truth.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>axis_lock[3]</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>axis_lock_x/y/z</code></td>
+</tr>
+<tr class="even">
+<td><code>move_lock[3]</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>move_lock_x/y/z</code></td>
+</tr>
+<tr class="odd">
+<td><code>collision_safe_margin</code></td>
+<td>float</td>
+<td>0.001</td>
+<td><code>collision_safe_margin</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>KinematicBody()</code> / <code>~KinematicBody()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_axis_lock(int axis, bool)</code> /
+<code>bool get_axis_lock(int axis) const</code></td>
+<td>Axis lock.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_move_lock(int axis, bool)</code> /
+<code>bool get_move_lock(int axis) const</code></td>
+<td>Move lock.</td>
+</tr>
+<tr class="even">
+<td><code>float get_collision_safe_margin() const</code> /
+<code>set_collision_safe_margin(float)</code></td>
+<td>Safe margin.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 move_and_slide(const Vector3&amp; linear_velocity, const Vector3&amp; up = (0,0,0), const Vector3&amp; slide = (0,0,0))</code></td>
+<td>Move + resolve collisions; returns new global position.</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 move_and_slide_with_snap(const Vector3&amp; linear_velocity, const Vector3&amp; snap, const Vector3&amp; up = (0,0,0))</code></td>
+<td>Same; snap accepted but unused.</td>
+</tr>
+<tr class="odd">
+<td><code>Vector3 move_and_collide(const Vector3&amp; rel_vec, bool infinite_inertia = true, bool exclude_raycast = false)</code></td>
+<td>Single collision-resolved move.</td>
+</tr>
+<tr class="even">
+<td><code>int get_contact_count() const</code></td>
+<td>Contact count (last move).</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_on_floor() const</code> /
+<code>is_on_wall() const</code> /
+<code>is_on_ceiling() const</code></td>
+<td>Contact state (last move).</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 get_floor_normal() const</code> /
+<code>Vector3 get_floor_velocity() const</code></td>
+<td>Floor normal / velocity.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="vehiclebody"><code>VehicleBody</code></h2>
+<p>A dynamic body that simulates a car with wheels (Godot 3.6
+<code>VehicleBody3D</code>). Extends <code>RigidBody</code>; the node’s
+transform is driven by the simulation. Wheel suspension, engine force,
+braking and steering are computed in <code>_physics_process</code> using
+world-space raycasts against the ground.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>brake</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>brake</code></td>
+</tr>
+<tr class="even">
+<td><code>engine_force</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>engine_force</code></td>
+</tr>
+<tr class="odd">
+<td><code>steering</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>steering</code></td>
+</tr>
+<tr class="even">
+<td><code>weight</code></td>
+<td>float</td>
+<td>392.0</td>
+<td><code>weight</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>VehicleBody()</code> / <code>~VehicleBody()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>set_brake(float)</code> / <code>get_brake()</code></td>
+<td>Braking force (while in contact).</td>
+</tr>
+<tr class="odd">
+<td><code>set_engine_force(float)</code> /
+<code>get_engine_force()</code></td>
+<td>Engine force (negative = reverse).</td>
+</tr>
+<tr class="even">
+<td><code>set_steering(float)</code> / <code>get_steering()</code></td>
+<td>Steering angle (radians).</td>
+</tr>
+<tr class="odd">
+<td><code>set_weight(float)</code> / <code>get_weight()</code></td>
+<td>Weight (N).</td>
+</tr>
+<tr class="even">
+<td><code>void add_wheel(WheelSetup*)</code> /
+<code>void remove_wheel(WheelSetup*)</code></td>
+<td>Wheel management.</td>
+</tr>
+<tr class="odd">
+<td><code>WheelSetup* get_wheel(int) const</code> /
+<code>int get_wheel_count() const</code></td>
+<td>Wheel by index / count.</td>
+</tr>
+<tr class="even">
+<td><code>set_wheel_brake(int, float)</code> /
+<code>get_wheel_brake(int)</code></td>
+<td>Per-wheel brake override.</td>
+</tr>
+<tr class="odd">
+<td><code>set_wheel_motor(int, float)</code> /
+<code>get_wheel_motor(int)</code></td>
+<td>Per-wheel motor override.</td>
+</tr>
+<tr class="even">
+<td><code>set_wheel_steer(int, float)</code> /
+<code>get_wheel_steer(int)</code></td>
+<td>Per-wheel steer override.</td>
+</tr>
+<tr class="odd">
+<td><code>set_wheel_visual(int, Spatial*)</code> /
+<code>Spatial* get_wheel_visual(int) const</code></td>
+<td>Associate a visual node with a wheel.</td>
+</tr>
+<tr class="even">
+<td><code>void _physics_process(float)</code> /
+<code>void _process(float)</code></td>
+<td>Physics callbacks.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="wheelsetup"><code>WheelSetup</code></h2>
+<p>Per-wheel configuration of a <code>VehicleBody</code>. A
+<code>Resource</code>, so one setup can be shared by several wheels.
+Stores the wheel’s local position and suspension/wheel parameters.</p>
+<table>
+<colgroup>
+<col style="width: 31%" />
+<col style="width: 18%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>position</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td><code>position</code></td>
+</tr>
+<tr class="even">
+<td><code>suspension_stiffness</code></td>
+<td>float</td>
+<td>5.88</td>
+<td><code>suspension_stiffness</code></td>
+</tr>
+<tr class="odd">
+<td><code>suspension_damping</code></td>
+<td>float</td>
+<td>0.83</td>
+<td><code>suspension_damping</code></td>
+</tr>
+<tr class="even">
+<td><code>suspension_rest_length</code></td>
+<td>float</td>
+<td>0.15</td>
+<td><code>suspension_rest_length</code></td>
+</tr>
+<tr class="odd">
+<td><code>suspension_preload</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>suspension_preload</code></td>
+</tr>
+<tr class="even">
+<td><code>suspension_compression</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>suspension_compression</code></td>
+</tr>
+<tr class="odd">
+<td><code>suspension_decompression</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>suspension_decompression</code></td>
+</tr>
+<tr class="even">
+<td><code>wheel_radius</code></td>
+<td>float</td>
+<td>0.5</td>
+<td><code>wheel_radius</code></td>
+</tr>
+<tr class="odd">
+<td><code>wheel_width</code></td>
+<td>float</td>
+<td>0.2</td>
+<td><code>wheel_width</code></td>
+</tr>
+<tr class="even">
+<td><code>wheel_friction</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>wheel_friction</code></td>
+</tr>
+<tr class="odd">
+<td><code>wheel_color</code></td>
+<td>Color</td>
+<td>white</td>
+<td><code>wheel_color</code></td>
+</tr>
+<tr class="even">
+<td><code>use_as_traction</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>use_as_traction</code></td>
+</tr>
+<tr class="odd">
+<td><code>use_as_steering</code></td>
+<td>bool</td>
+<td>false</td>
+<td><code>use_as_steering</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>WheelSetup()</code> / <code>~WheelSetup()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>set_position(const Vector3&amp;)</code> /
+<code>get_position()</code></td>
+<td>Local position.</td>
+</tr>
+<tr class="odd">
+<td><code>set_suspension_stiffness(float)</code> /
+<code>get_suspension_stiffness()</code></td>
+<td>Spring stiffness.</td>
+</tr>
+<tr class="even">
+<td><code>set_suspension_damping(float)</code> /
+<code>get_suspension_damping()</code></td>
+<td>Damping.</td>
+</tr>
+<tr class="odd">
+<td><code>set_suspension_rest_length(float)</code> /
+<code>get_suspension_rest_length()</code></td>
+<td>Rest length.</td>
+</tr>
+<tr class="even">
+<td><code>set_suspension_preload(float)</code> /
+<code>get_suspension_preload()</code></td>
+<td>Preload.</td>
+</tr>
+<tr class="odd">
+<td><code>set_suspension_compression(float)</code> /
+<code>get_suspension_compression()</code></td>
+<td>Compression damping.</td>
+</tr>
+<tr class="even">
+<td><code>set_suspension_decompression(float)</code> /
+<code>get_suspension_decompression()</code></td>
+<td>Decompression damping.</td>
+</tr>
+<tr class="odd">
+<td><code>set_wheel_radius(float)</code> /
+<code>get_wheel_radius()</code></td>
+<td>Radius.</td>
+</tr>
+<tr class="even">
+<td><code>set_wheel_width(float)</code> /
+<code>get_wheel_width()</code></td>
+<td>Width.</td>
+</tr>
+<tr class="odd">
+<td><code>set_wheel_friction(float)</code> /
+<code>get_wheel_friction()</code></td>
+<td>Friction.</td>
+</tr>
+<tr class="even">
+<td><code>set_wheel_color(const Color&amp;)</code> /
+<code>get_wheel_color()</code></td>
+<td>Color.</td>
+</tr>
+<tr class="odd">
+<td><code>set_use_as_traction(bool)</code> /
+<code>is_used_as_traction()</code></td>
+<td>Traction.</td>
+</tr>
+<tr class="even">
+<td><code>set_use_as_steering(bool)</code> /
+<code>is_used_as_steering()</code></td>
+<td>Steering.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="physicsserver"><code>PhysicsServer</code></h2>
+<p>Physics backend singleton (Godot
+<code>servers/physics_server.h</code>). Owns a Bullet
+<code>btDiscreteDynamicsWorld</code>. <code>PhysicsBody</code> nodes
+register on tree entry and unregister on exit; the server keeps each
+body in sync with its mass/shape properties. Call <code>advance()</code>
+once per frame with the real delta; internally the world steps in fixed
+1/60 s increments (accumulator), so results are frame-rate
+independent.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>static PhysicsServer* get_singleton()</code></td>
+<td>Singleton.</td>
+</tr>
+<tr class="even">
+<td><code>void advance(float p_frame_dt)</code></td>
+<td>Advance by frame delta (clamped; non-positive = no-op).</td>
+</tr>
+<tr class="odd">
+<td><code>int advance_stepped(float p_frame_dt, const std::function&lt;void(float)&gt;&amp; on_step)</code></td>
+<td>Advance, invoking <code>on_step(fixed_step)</code> per sub-step.
+Returns sub-step count.</td>
+</tr>
+<tr class="even">
+<td><code>void set_gravity(const Vector3&amp;)</code> /
+<code>const Vector3&amp; get_gravity() const</code></td>
+<td>Gravity (default (0,-9.8,0)).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_fixed_step(float)</code> /
+<code>float get_fixed_step() const</code></td>
+<td>Fixed sub-step (default 1/60).</td>
+</tr>
+<tr class="even">
+<td><code>void shutdown()</code></td>
+<td>Release the world; usable again only by re-advancing.</td>
+</tr>
+<tr class="odd">
+<td><code>void register_body(PhysicsBody*)</code> /
+<code>void unregister_body(PhysicsBody*)</code></td>
+<td>Lifecycle hooks (called by PhysicsBody).</td>
+</tr>
+<tr class="even">
+<td><code>RaycastResult raycast(const Vector3&amp; from, const Vector3&amp; to, int mask = 0xFFFFFFFF, const PhysicsBody* exclude = nullptr) const</code></td>
+<td>World-space raycast.</td>
+</tr>
+<tr class="odd">
+<td><code>KinematicMoveResult move_kinematic(PhysicsBody*, const Vector3&amp; motion)</code></td>
+<td>Move a kinematic body (sweep + slide).</td>
+</tr>
+<tr class="even">
+<td><code>void apply_force(PhysicsBody*, const Vector3&amp;)</code></td>
+<td>Apply central force (world-space).</td>
+</tr>
+<tr class="odd">
+<td><code>void apply_torque(PhysicsBody*, const Vector3&amp;)</code></td>
+<td>Apply torque (world-space).</td>
+</tr>
+<tr class="even">
+<td><code>Vector3 get_linear_velocity(const PhysicsBody*) const</code></td>
+<td>Linear velocity (world-space).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="raycast-result-types">Raycast result types</h3>
+<p><strong><code>RaycastResult</code></strong> —
+<code>{ bool hit; Vector3 position; Vector3 normal; float distance; int object_id; }</code>
+(hit, world-space hit point, contact normal, distance from origin, body
+index or -1).</p>
+<p><strong><code>KinematicContact</code></strong> —
+<code>{ Vector3 normal; Vector3 position; }</code> (world-space
+contact).</p>
+<p><strong><code>KinematicMoveResult</code></strong> —
+<code>{ Vector3 applied_motion; std::vector&lt;KinematicContact&gt; contacts; }</code>
+(motion actually applied, contacts at stop positions).</p>
+<hr />
+<h1 id="render">Render</h1>
+<h2 id="renderer"><code>Renderer</code></h2>
+<p>Abstract rendering backend (Godot’s <code>RenderingServer</code>,
+scoped to what this project needs). Backends are replaceable. All
+methods must be called with a current GL context owned by the window
+layer. The renderer never creates windows or presents frames.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>virtual ~Renderer()</code></td>
+<td>Dtor.</td>
+</tr>
+<tr class="even">
+<td><code>static std::unique_ptr&lt;Renderer&gt; create(int gl_major, int gl_minor)</code></td>
+<td>Pick backend: 3.x → GL3Renderer, 2.x → GL2Renderer.</td>
+</tr>
+<tr class="odd">
+<td><code>virtual const char* get_name() const = 0</code></td>
+<td>Backend identifier (“opengl3” / “opengl2”).</td>
+</tr>
+<tr class="even">
+<td><code>virtual Error initialize() = 0</code></td>
+<td>Compile programs / set up fixed state.</td>
+</tr>
+<tr class="odd">
+<td><code>virtual void shutdown() = 0</code></td>
+<td>Release GPU resources.</td>
+</tr>
+<tr class="even">
+<td><code>virtual void begin_frame(int width, int height, const Color&amp; clear_color) = 0</code></td>
+<td>Frame start.</td>
+</tr>
+<tr class="odd">
+<td><code>virtual void set_view_projection_matrix(const Matrix&amp;) = 0</code></td>
+<td>Camera matrices (projection × view).</td>
+</tr>
+<tr class="even">
+<td><code>virtual void set_view_position(const Vector3&amp;) = 0</code></td>
+<td>Camera world position.</td>
+</tr>
+<tr class="odd">
+<td><code>virtual void set_lights(const std::vector&lt;LightInfo&gt;&amp;) = 0</code></td>
+<td>Set lights (empty = no lights).</td>
+</tr>
+<tr class="even">
+<td><code>virtual void bind_texture(const Image*) = 0</code></td>
+<td>Bind a texture (null = default white).</td>
+</tr>
+<tr class="odd">
+<td><code>virtual void draw_mesh(const Mesh*, const Transform3D&amp;, const Material* fallback = nullptr, const Texture* fallback_texture = nullptr) = 0</code></td>
+<td>Draw one mesh in world space.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="glrenderer-base"><code>GLRenderer</code> (base)</h2>
+<p>Shared implementation for the OpenGL 2.x and 3.x backends: shader
+program, per-mesh GPU buffer cache (invalidated via
+<code>Mesh::get_version()</code>), uniforms. Backends differ only in
+GLSL version and whether VAOs are used.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Error initialize() override</code> /
+<code>void shutdown() override</code></td>
+<td>Init / shutdown.</td>
+</tr>
+<tr class="even">
+<td><code>void begin_frame(int, int, const Color&amp;) override</code></td>
+<td>Frame start.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_view_projection_matrix(const Matrix&amp;) override</code></td>
+<td>View-projection.</td>
+</tr>
+<tr class="even">
+<td><code>void set_view_position(const Vector3&amp;) override</code></td>
+<td>View position.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_lights(const std::vector&lt;LightInfo&gt;&amp;) override</code></td>
+<td>Lights.</td>
+</tr>
+<tr class="even">
+<td><code>void bind_texture(const Image*) override</code></td>
+<td>Bind texture.</td>
+</tr>
+<tr class="odd">
+<td><code>void draw_mesh(const Mesh*, const Transform3D&amp;, const Material*, const Texture*) override</code></td>
+<td>Draw mesh.</td>
+</tr>
+<tr class="even">
+<td><code>virtual const char* get_vertex_shader_source() const = 0</code></td>
+<td>Vertex shader (includes #version).</td>
+</tr>
+<tr class="odd">
+<td><code>virtual const char* get_fragment_shader_source() const = 0</code></td>
+<td>Fragment shader.</td>
+</tr>
+<tr class="even">
+<td><code>virtual bool uses_vao() const { return false; }</code></td>
+<td>Whether VAOs are used.</td>
+</tr>
+<tr class="odd">
+<td><code>void ensure_uploaded(const Mesh*, MeshCache&amp;)</code></td>
+<td>Upload mesh to GPU.</td>
+</tr>
+<tr class="even">
+<td><code>virtual void bind_buffer(const GPUBuffer&amp;) = 0</code></td>
+<td>Bind buffer before draw.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_attrib_pointers() const</code></td>
+<td>Interleaved pos+normal+uv pointer setup.</td>
+</tr>
+</tbody>
+</table>
+<p><code>GPUBuffer</code> —
+<code>{ GLuint vbo, ibo, vao; int index_count; }</code>.
+<code>MeshCache</code> — per-mesh cache with version + surface list.</p>
+<h2 id="gl2renderer"><code>GL2Renderer</code></h2>
+<p>OpenGL 2.x backend (GLSL 120, no vertex array objects). Works on any
+context with shader support.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>const char* get_name() const override</code></td>
+<td>“opengl2”.</td>
+</tr>
+<tr class="even">
+<td><code>bool uses_vao() const override</code></td>
+<td>false.</td>
+</tr>
+<tr class="odd">
+<td><code>const char* get_vertex_shader_source() const override</code> /
+<code>get_fragment_shader_source() const override</code></td>
+<td>GLSL 120 shaders.</td>
+</tr>
+<tr class="even">
+<td><code>void bind_buffer(const GPUBuffer&amp;) override</code></td>
+<td>Bind buffers + attribs.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="gl3renderer"><code>GL3Renderer</code></h2>
+<p>OpenGL 3.x backend (vertex array objects, GLSL 130 or 150 depending
+on the actual context version).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>void set_glsl_version(int)</code></td>
+<td>Factory sets from the real context version before initialize().</td>
+</tr>
+<tr class="even">
+<td><code>const char* get_name() const override</code></td>
+<td>“opengl3”.</td>
+</tr>
+<tr class="odd">
+<td><code>bool uses_vao() const override</code></td>
+<td>true.</td>
+</tr>
+<tr class="even">
+<td><code>const char* get_vertex_shader_source() const override</code> /
+<code>get_fragment_shader_source() const override</code></td>
+<td>GLSL 130/150 shaders.</td>
+</tr>
+<tr class="odd">
+<td><code>void bind_buffer(const GPUBuffer&amp;) override</code></td>
+<td>Bind VAO.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sdlwindow"><code>SDLWindow</code></h2>
+<p>Window + OpenGL context owner (the OS/display-server layer). All
+windowing and GL context management goes through SDL2: it requests a
+modern 3.x context first, falls back to whatever the driver provides,
+then reports the real version so <code>Renderer::create()</code> can
+pick the matching backend.</p>
+<h3 id="inputstate"><code>InputState</code></h3>
+<p>Per-frame input snapshot.</p>
+<table>
+<colgroup>
+<col style="width: 22%" />
+<col style="width: 19%" />
+<col style="width: 29%" />
+<col style="width: 29%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>quit</code></td>
+<td>bool</td>
+<td>false</td>
+<td>Quit requested.</td>
+</tr>
+<tr class="even">
+<td><code>mouse_dx</code> / <code>mouse_dy</code></td>
+<td>float</td>
+<td>0.0</td>
+<td>Accumulated mouse motion since last poll.</td>
+</tr>
+<tr class="odd">
+<td><code>width</code> / <code>height</code></td>
+<td>int</td>
+<td>-1</td>
+<td>Set when the window was resized this frame.</td>
+</tr>
+<tr class="even">
+<td><code>key_w</code> / <code>key_a</code> / <code>key_s</code> /
+<code>key_d</code> / <code>key_space</code> / <code>key_shift</code> /
+<code>key_up</code> / <code>key_down</code> / <code>key_left</code> /
+<code>key_right</code></td>
+<td>bool</td>
+<td>false</td>
+<td>Keys currently held down.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>SDLWindow()</code> / <code>~SDLWindow()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>bool create(const String&amp; title, int width, int height)</code></td>
+<td>Create window + GL context (false if no display).</td>
+</tr>
+<tr class="odd">
+<td><code>void destroy()</code></td>
+<td>Destroy.</td>
+</tr>
+<tr class="even">
+<td><code>bool is_valid() const</code></td>
+<td>Window valid.</td>
+</tr>
+<tr class="odd">
+<td><code>int get_gl_major_version() const</code> /
+<code>get_gl_minor_version() const</code></td>
+<td>Context version.</td>
+</tr>
+<tr class="even">
+<td><code>String get_gl_version_string() const</code> /
+<code>get_gl_renderer_string() const</code></td>
+<td>GL version / renderer strings.</td>
+</tr>
+<tr class="odd">
+<td><code>int get_width() const</code> /
+<code>int get_height() const</code></td>
+<td>Window size (updated on resize).</td>
+</tr>
+<tr class="even">
+<td><code>InputState poll_events()</code></td>
+<td>Consume queued events, accumulate per-frame input.</td>
+</tr>
+<tr class="odd">
+<td><code>void swap_buffers()</code></td>
+<td>Present the back buffer.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="audio">Audio</h1>
+<h2 id="audioserver"><code>AudioServer</code></h2>
+<p>Audio backend singleton (Godot <code>audio/audio_server.h</code>).
+Owns the OpenAL context and all sound sources. Players create playback
+handles through the server. Uses the system <code>&lt;AL/al.h&gt;</code>
+/ <code>&lt;AL/alc.h&gt;</code> headers (libopenal-dev). If no audio
+device can be opened, <code>initialize()</code> fails and all playback
+becomes no-ops.</p>
+<h3 id="playback"><code>Playback</code></h3>
+<p>Opaque playback handle, created by <code>create_playback()</code> and
+owned by the server.</p>
+<table>
+<colgroup>
+<col style="width: 22%" />
+<col style="width: 19%" />
+<col style="width: 29%" />
+<col style="width: 29%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>source</code></td>
+<td>ALuint</td>
+<td>0</td>
+<td>OpenAL source.</td>
+</tr>
+<tr class="even">
+<td><code>buffers</code></td>
+<td><code>std::vector&lt;ALuint&gt;</code></td>
+<td>—</td>
+<td>Queued buffer chunks (long files are chunked).</td>
+</tr>
+<tr class="odd">
+<td><code>sample</code></td>
+<td>AudioStreamSample*</td>
+<td>nullptr</td>
+<td>The stream.</td>
+</tr>
+<tr class="even">
+<td><code>active</code></td>
+<td>bool</td>
+<td>false</td>
+<td>Active.</td>
+</tr>
+<tr class="odd">
+<td><code>paused</code></td>
+<td>bool</td>
+<td>false</td>
+<td>Paused.</td>
+</tr>
+<tr class="even">
+<td><code>loop</code></td>
+<td>bool</td>
+<td>false</td>
+<td>Loop.</td>
+</tr>
+<tr class="odd">
+<td><code>is_3d</code></td>
+<td>bool</td>
+<td>false</td>
+<td>Positional.</td>
+</tr>
+<tr class="even">
+<td><code>pitch</code></td>
+<td>float</td>
+<td>1.0</td>
+<td>Pitch scale.</td>
+</tr>
+<tr class="odd">
+<td><code>volume_db</code></td>
+<td>float</td>
+<td>0.0</td>
+<td>Volume (dB).</td>
+</tr>
+<tr class="even">
+<td><code>position</code></td>
+<td>Vector3</td>
+<td>(0,0,0)</td>
+<td>Position (3D).</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>static AudioServer* get_singleton()</code></td>
+<td>Singleton.</td>
+</tr>
+<tr class="even">
+<td><code>void initialize()</code> / <code>void shutdown()</code> /
+<code>bool is_initialized() const</code></td>
+<td>OpenAL context lifecycle (idempotent).</td>
+</tr>
+<tr class="odd">
+<td><code>float get_mix_rate() const</code></td>
+<td>Mix rate.</td>
+</tr>
+<tr class="even">
+<td><code>void set_master_volume_db(float)</code> /
+<code>float get_master_volume_db() const</code></td>
+<td>Master volume (dB).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_listener_position(const Vector3&amp;)</code> /
+<code>set_listener_orientation(const Vector3&amp; forward, const Vector3&amp; up)</code></td>
+<td>Listener position/orientation.</td>
+</tr>
+<tr class="even">
+<td><code>Playback* create_playback(AudioStreamSample*, bool loop, float pitch_scale, bool is_3d)</code></td>
+<td>Create a playback handle.</td>
+</tr>
+<tr class="odd">
+<td><code>void destroy_playback(Playback*)</code></td>
+<td>Destroy.</td>
+</tr>
+<tr class="even">
+<td><code>void play(Playback*)</code> / <code>stop(Playback*)</code> /
+<code>pause(Playback*)</code> / <code>resume(Playback*)</code></td>
+<td>Playback control.</td>
+</tr>
+<tr class="odd">
+<td><code>void seek(Playback*, float position)</code> /
+<code>float get_playback_position(Playback*) const</code></td>
+<td>Seek / position (seconds).</td>
+</tr>
+<tr class="even">
+<td><code>bool is_playing(Playback*) const</code> /
+<code>is_paused(Playback*) const</code></td>
+<td>State.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_volume_db(Playback*, float)</code> /
+<code>set_pitch(Playback*, float)</code> /
+<code>set_loop(Playback*, bool)</code></td>
+<td>Per-playback control.</td>
+</tr>
+<tr class="even">
+<td><code>void update_position(Playback*, const Vector3&amp;)</code></td>
+<td>Update position (3D).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="audiostream"><code>AudioStream</code></h2>
+<p>Base class for audio streams.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AudioStream()</code> / <code>~AudioStream()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>virtual float get_length() const</code></td>
+<td>Length in seconds (0 for empty/unknown).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="audiostreamsample"><code>AudioStreamSample</code></h2>
+<p>Stores sound samples. Unlike Godot’s <code>PoolByteArray</code>-based
+version, the PCM data is a <code>std::vector&lt;float&gt;</code> of
+32-bit float samples (interleaved when stereo).</p>
+<table>
+<colgroup>
+<col style="width: 42%" />
+<col style="width: 57%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Format</code></td>
+<td><code>FORMAT_8BIT</code>=0, <code>FORMAT_16BIT</code>=1,
+<code>FORMAT_32BIT</code>=2, <code>FORMAT_32BIT_FLOAT</code>=3</td>
+</tr>
+<tr class="even">
+<td><code>LoopMode</code></td>
+<td><code>LOOP_MODE_DISABLE</code>=0, <code>LOOP_MODE_FORWARD</code>=1,
+<code>LOOP_MODE_BACKWARD</code>=2</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>data</code></td>
+<td><code>std::vector&lt;float&gt;</code></td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td><code>mix_rate</code></td>
+<td>int</td>
+<td>44100</td>
+</tr>
+<tr class="odd">
+<td><code>stereo</code></td>
+<td>bool</td>
+<td>false</td>
+</tr>
+<tr class="even">
+<td><code>loop_begin</code></td>
+<td>int</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td><code>loop_end</code></td>
+<td>int</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td><code>loop_mode</code></td>
+<td>LoopMode</td>
+<td><code>LOOP_MODE_DISABLE</code></td>
+</tr>
+<tr class="odd">
+<td><code>format</code></td>
+<td>Format</td>
+<td><code>FORMAT_32BIT_FLOAT</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AudioStreamSample()</code> /
+<code>~AudioStreamSample()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>void set_data(const std::vector&lt;float&gt;&amp;)</code> /
+<code>const std::vector&lt;float&gt;&amp; get_data() const</code></td>
+<td>Raw PCM.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_mix_rate(int)</code> /
+<code>int get_mix_rate() const</code></td>
+<td>Sample rate.</td>
+</tr>
+<tr class="even">
+<td><code>void set_stereo(bool)</code> /
+<code>bool is_stereo() const</code></td>
+<td>Stereo.</td>
+</tr>
+<tr class="odd">
+<td><code>set_loop_begin(int)</code> / <code>get_loop_begin()</code> /
+<code>set_loop_end(int)</code> / <code>get_loop_end()</code></td>
+<td>Loop region.</td>
+</tr>
+<tr class="even">
+<td><code>set_loop_mode(LoopMode)</code> /
+<code>get_loop_mode()</code></td>
+<td>Loop mode.</td>
+</tr>
+<tr class="odd">
+<td><code>set_format(Format)</code> / <code>get_format()</code></td>
+<td>Sample format (informational).</td>
+</tr>
+<tr class="even">
+<td><code>float get_length() const override</code></td>
+<td>Length in seconds.</td>
+</tr>
+<tr class="odd">
+<td><code>Error load_ogg(const String&amp; p_path)</code></td>
+<td>Load Ogg Vorbis (OK / ERR_FILE_NOT_FOUND / ERR_INVALID_DATA).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="audiostreamplayer"><code>AudioStreamPlayer</code></h2>
+<p>Plays an audio stream non-positionally. The actual playback is
+managed by the <code>AudioServer</code>; this node holds the stream and
+a <code>Playback*</code> handle and exposes player-level properties. The
+stream must be an <code>AudioStreamSample</code> to actually play.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>stream</code></td>
+<td>AudioStream*</td>
+<td>nullptr</td>
+</tr>
+<tr class="even">
+<td><code>playback_</code></td>
+<td>AudioServer::Playback*</td>
+<td>nullptr</td>
+</tr>
+<tr class="odd">
+<td><code>loop</code></td>
+<td>bool</td>
+<td>false</td>
+</tr>
+<tr class="even">
+<td><code>autoplay</code></td>
+<td>bool</td>
+<td>false</td>
+</tr>
+<tr class="odd">
+<td><code>pitch_scale</code></td>
+<td>float</td>
+<td>1.0</td>
+</tr>
+<tr class="even">
+<td><code>volume_db</code></td>
+<td>float</td>
+<td>0.0</td>
+</tr>
+<tr class="odd">
+<td><code>is_3d_</code></td>
+<td>bool</td>
+<td>false (AudioStreamPlayer3D sets true)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AudioStreamPlayer()</code> /
+<code>~AudioStreamPlayer()</code></td>
+<td>Construct (sets process on).</td>
+</tr>
+<tr class="even">
+<td><code>void set_stream(AudioStream*)</code> /
+<code>AudioStream* get_stream() const</code></td>
+<td>Stream.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_volume_db(float)</code> /
+<code>float get_volume_db() const</code></td>
+<td>Volume (dB).</td>
+</tr>
+<tr class="even">
+<td><code>void set_pitch_scale(float)</code> /
+<code>float get_pitch_scale() const</code></td>
+<td>Pitch scale.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_loop(bool)</code> /
+<code>bool is_looping() const</code></td>
+<td>Loop.</td>
+</tr>
+<tr class="even">
+<td><code>void set_autoplay(bool)</code> /
+<code>bool is_autoplay() const</code></td>
+<td>Autoplay when ready.</td>
+</tr>
+<tr class="odd">
+<td><code>bool is_playing() const</code> /
+<code>bool is_stream_paused() const</code></td>
+<td>Playback state.</td>
+</tr>
+<tr class="even">
+<td><code>void play(float from_position = 0.0f)</code></td>
+<td>Play from position (seconds).</td>
+</tr>
+<tr class="odd">
+<td><code>void stop()</code> / <code>pause()</code> /
+<code>resume()</code></td>
+<td>Stop / pause / resume.</td>
+</tr>
+<tr class="even">
+<td><code>void seek(float to_position)</code></td>
+<td>Seek (seconds).</td>
+</tr>
+<tr class="odd">
+<td><code>float get_playback_position() const</code></td>
+<td>Current position (seconds).</td>
+</tr>
+<tr class="even">
+<td><code>void _ready() override</code> /
+<code>void _process(float) override</code></td>
+<td>Node callbacks.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="audiostreamplayer3d"><code>AudioStreamPlayer3D</code></h2>
+<p>Plays a sound positionally. Extends <code>AudioStreamPlayer</code>;
+the sound’s position is tracked from this node’s global position each
+frame.</p>
+<table>
+<colgroup>
+<col style="width: 31%" />
+<col style="width: 18%" />
+<col style="width: 28%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+<th>Godot</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>max_distance</code></td>
+<td>float</td>
+<td>0.0</td>
+<td><code>max_distance</code></td>
+</tr>
+<tr class="even">
+<td><code>panning_strength</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>panning_strength</code></td>
+</tr>
+<tr class="odd">
+<td><code>unit_size</code></td>
+<td>float</td>
+<td>1.0</td>
+<td><code>unit_size</code></td>
+</tr>
+<tr class="even">
+<td><code>attenuation_filter_cutoff_hz</code></td>
+<td>float</td>
+<td>5000.0</td>
+<td><code>attenuation_filter_cutoff_hz</code></td>
+</tr>
+<tr class="odd">
+<td><code>attenuation_filter_db</code></td>
+<td>float</td>
+<td>-24.0</td>
+<td><code>attenuation_filter_db</code></td>
+</tr>
+<tr class="even">
+<td><code>attenuation_model</code></td>
+<td>int</td>
+<td>0</td>
+<td><code>attenuation_model</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>AudioStreamPlayer3D()</code> /
+<code>~AudioStreamPlayer3D()</code></td>
+<td>Construct.</td>
+</tr>
+<tr class="even">
+<td><code>set_max_distance(float)</code> /
+<code>get_max_distance()</code></td>
+<td>Max distance (0 = no falloff).</td>
+</tr>
+<tr class="odd">
+<td><code>set_panning_strength(float)</code> /
+<code>get_panning_strength()</code></td>
+<td>Panning strength (0..1).</td>
+</tr>
+<tr class="even">
+<td><code>set_unit_size(float)</code> /
+<code>get_unit_size()</code></td>
+<td>Unit size.</td>
+</tr>
+<tr class="odd">
+<td><code>set_attenuation_filter_cutoff_hz(float)</code> /
+<code>get_attenuation_filter_cutoff_hz()</code></td>
+<td>Low-pass cutoff (Hz).</td>
+</tr>
+<tr class="even">
+<td><code>set_attenuation_filter_db(float)</code> /
+<code>get_attenuation_filter_db()</code></td>
+<td>Low-pass attenuation (dB).</td>
+</tr>
+<tr class="odd">
+<td><code>set_attenuation_model(int)</code> /
+<code>get_attenuation_model()</code></td>
+<td>Model (0=inverse,1=inverse-squared,2=linear,3=log).</td>
+</tr>
+<tr class="even">
+<td><code>void _process(float) override</code></td>
+<td>Node callback.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="io">IO</h1>
+<h2 id="objloader"><code>ObjLoader</code></h2>
+<p>Runtime importer for Wavefront <code>.obj</code> / <code>.mtl</code>
+files. Produces an <code>ArrayMesh</code> ready to attach to a
+<code>MeshInstance</code>.</p>
+<p><strong>Supported OBJ directives:</strong> <code>v</code>,
+<code>vn</code>, <code>vt</code>, <code>f</code> (all corner forms
+<code>i</code>, <code>i/j</code>, <code>i//k</code>, <code>i/j/k</code>;
+negative indices; polygon faces fan-triangulated), <code>mtllib</code>,
+<code>usemtl</code>, <code>o</code>/<code>g</code> (recorded but not
+used to split surfaces), <code>s</code> (ignored). Surfaces are split at
+every <code>usemtl</code> switch — one surface per material.</p>
+<p><strong>MTL directives:</strong> <code>newmtl</code>,
+<code>Ka</code>, <code>Kd</code>, <code>Ks</code>, <code>Ns</code>,
+<code>d</code>/<code>Tr</code>, <code>map_Kd</code>; everything else
+ignored. Mapping onto the simplified StandardMaterial3D:</p>
+<table>
+<thead>
+<tr class="header">
+<th>MTL</th>
+<th>Material</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Kd</code></td>
+<td><code>albedo</code></td>
+<td>Kd (white when absent)</td>
+</tr>
+<tr class="even">
+<td><code>Ks</code></td>
+<td><code>metallic_specular</code></td>
+<td>max(Ks.r, Ks.g, Ks.b) (0.5 when absent)</td>
+</tr>
+<tr class="odd">
+<td><code>Ns</code></td>
+<td><code>roughness</code></td>
+<td>1 − clamp(Ns/256, 0, 1) (1.0 when absent)</td>
+</tr>
+<tr class="even">
+<td><code>d</code></td>
+<td>albedo alpha</td>
+<td>d (dissolve; <code>Tr</code> → d = 1 − Tr)</td>
+</tr>
+<tr class="odd">
+<td><code>map_Kd</code></td>
+<td><code>albedo_texture</code></td>
+<td>PNG image</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Normals:</strong> explicit <code>vn</code> used verbatim;
+corners without a normal get the area-weighted average of adjacent face
+normals; meshes with no <code>vn</code> data are smooth-shaded from
+geometry. <strong>UVs:</strong> when any corner carries <code>vt</code>,
+every vertex gets one (missing entries filled with 0.5).</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>struct Options { String base_dir; bool load_materials; bool load_textures; }</code></td>
+<td>Options (base_dir empty = obj’s directory; both flags default
+true).</td>
+</tr>
+<tr class="even">
+<td><code>static Error load(const String&amp; p_obj_path, Ref&lt;ArrayMesh&gt;&amp; r_mesh, const Options&amp; options = Options())</code></td>
+<td>Load into r_mesh (cleared first, empty on failure). OK /
+ERR_FILE_NOT_FOUND / ERR_INVALID_DATA.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="engine">Engine</h1>
+<h2 id="engine-1"><code>Engine</code></h2>
+<p>Owns the window, renderer, scene tree, and physics server, and runs
+the application loop. Application code only builds a scene (a Node tree)
+and hands it to the Engine; the Engine drives input, physics and
+rendering.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Enum</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ThreadModel</code></td>
+<td><code>SINGLE</code>=0, <code>TWO_THREADS</code>=1</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr class="header">
+<th>Property</th>
+<th>Type</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>window_title_</code></td>
+<td>String</td>
+<td>“GodotPP”</td>
+</tr>
+<tr class="even">
+<td><code>window_w_</code> / <code>window_h_</code></td>
+<td>int</td>
+<td>1280 / 720</td>
+</tr>
+<tr class="odd">
+<td><code>physics_step_</code></td>
+<td>float</td>
+<td>1/60</td>
+</tr>
+<tr class="even">
+<td><code>render_fps_</code></td>
+<td>int</td>
+<td>60</td>
+</tr>
+<tr class="odd">
+<td><code>thread_model_</code></td>
+<td>ThreadModel</td>
+<td>SINGLE</td>
+</tr>
+</tbody>
+</table>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Engine()</code> / <code>~Engine()</code></td>
+<td>Construct / destroy (registers tree as active in ctor).</td>
+</tr>
+<tr class="even">
+<td><code>void set_root(Node*)</code> /
+<code>Node* get_root() const</code></td>
+<td>Scene root.</td>
+</tr>
+<tr class="odd">
+<td><code>SceneTree* get_scene_tree()</code></td>
+<td>The SceneTree this engine drives (also what
+<code>SceneTree::get_singleton()</code> returns).</td>
+</tr>
+<tr class="even">
+<td><code>static int pump_physics(SceneTree&amp;, float p_dt)</code></td>
+<td>One frame of fixed-step physics (server advance +
+<code>_physics_process</code> per sub-step). Returns step count.</td>
+</tr>
+<tr class="odd">
+<td><code>void set_window_title(const String&amp;)</code> /
+<code>set_window_size(int, int)</code></td>
+<td>Window title / size.</td>
+</tr>
+<tr class="even">
+<td><code>void set_physics_step(float)</code></td>
+<td>Physics fixed step (seconds).</td>
+</tr>
+<tr class="odd">
+<td><code>void set_render_fps(int)</code></td>
+<td>Target render frame rate.</td>
+</tr>
+<tr class="even">
+<td><code>void set_thread_model(ThreadModel)</code> /
+<code>ThreadModel get_thread_model() const</code></td>
+<td>Thread model.</td>
+</tr>
+<tr class="odd">
+<td><code>void run()</code></td>
+<td>Run the engine; blocks until the window is closed.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="thread-model">Thread model</h3>
+<ul>
+<li><strong>SINGLE</strong> — one thread; input → physics (fixed steps)
+→ process → render, all in one frame loop.</li>
+<li><strong>TWO_THREADS</strong> — a render thread (input + draw, at
+render_fps) and a separate physics thread (fixed step). Scene state is
+mutex-protected.</li>
+</ul>
+<hr />
+<h2 id="quick-reference-common-patterns">Quick reference — common
+patterns</h2>
+<h3 id="create-a-scene-with-a-mesh">Create a scene with a mesh</h3>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>Node<span class="op">*</span> root <span class="op">=</span> <span class="kw">new</span> Node<span class="op">();</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>root<span class="op">-&gt;</span>set_name<span class="op">(</span><span class="st">&quot;Root&quot;</span><span class="op">);</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>MeshInstance<span class="op">*</span> ball <span class="op">=</span> <span class="kw">new</span> MeshInstance<span class="op">();</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>ball<span class="op">-&gt;</span>set_name<span class="op">(</span><span class="st">&quot;Ball&quot;</span><span class="op">);</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>Ref<span class="op">&lt;</span>SphereMesh<span class="op">&gt;</span> mesh<span class="op">(</span><span class="kw">new</span> SphereMesh<span class="op">());</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>mesh<span class="op">-&gt;</span>set_radius<span class="op">(</span><span class="fl">1.0</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>ball<span class="op">-&gt;</span>set_mesh<span class="op">(</span>mesh<span class="op">);</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>ball<span class="op">-&gt;</span>set_position<span class="op">(</span>Vector3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="dv">1</span><span class="op">,</span> <span class="dv">0</span><span class="op">));</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>root<span class="op">-&gt;</span>add_child<span class="op">(</span>ball<span class="op">);</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a><span class="co">// Attach a material.</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>Ref<span class="op">&lt;</span>Material<span class="op">&gt;</span> mat<span class="op">(</span><span class="kw">new</span> Material<span class="op">());</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>mat<span class="op">-&gt;</span>set_albedo<span class="op">(</span>Color<span class="op">(</span><span class="fl">0.8</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.2</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.2</span><span class="bu">f</span><span class="op">));</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>ball<span class="op">-&gt;</span>set_surface_material<span class="op">(</span>mat<span class="op">);</span></span></code></pre></div>
+<h3 id="add-a-static-floor">Add a static floor</h3>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>StaticBody<span class="op">*</span> floor <span class="op">=</span> <span class="kw">new</span> StaticBody<span class="op">();</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>floor<span class="op">-&gt;</span>set_name<span class="op">(</span><span class="st">&quot;Floor&quot;</span><span class="op">);</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>CollisionShape<span class="op">*</span> floorShape <span class="op">=</span> <span class="kw">new</span> CollisionShape<span class="op">();</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>Ref<span class="op">&lt;</span>BoxShape<span class="op">&gt;</span> shape<span class="op">(</span><span class="kw">new</span> BoxShape<span class="op">());</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>shape<span class="op">-&gt;</span>set_extents<span class="op">(</span>Vector3<span class="op">(</span><span class="fl">10.0</span><span class="bu">f</span><span class="op">,</span> <span class="fl">0.5</span><span class="bu">f</span><span class="op">,</span> <span class="fl">10.0</span><span class="bu">f</span><span class="op">));</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>floorShape<span class="op">-&gt;</span>set_shape<span class="op">(</span>shape<span class="op">);</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>floorShape<span class="op">-&gt;</span>set_position<span class="op">(</span>Vector3<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="op">-</span><span class="fl">0.5</span><span class="bu">f</span><span class="op">,</span> <span class="dv">0</span><span class="op">));</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>floor<span class="op">-&gt;</span>add_child<span class="op">(</span>floorShape<span class="op">);</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>root<span class="op">-&gt;</span>add_child<span class="op">(</span>floor<span class="op">);</span></span></code></pre></div>
+<h3 id="play-a-sound">Play a sound</h3>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>AudioStreamPlayer<span class="op">*</span> player <span class="op">=</span> <span class="kw">new</span> AudioStreamPlayer<span class="op">();</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>player<span class="op">-&gt;</span>set_name<span class="op">(</span><span class="st">&quot;Sound&quot;</span><span class="op">);</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>Ref<span class="op">&lt;</span>AudioStreamSample<span class="op">&gt;</span> sample<span class="op">(</span><span class="kw">new</span> AudioStreamSample<span class="op">());</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>sample<span class="op">-&gt;</span>load_ogg<span class="op">(</span><span class="st">&quot;test_data/1.ogg&quot;</span><span class="op">);</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>player<span class="op">-&gt;</span>set_stream<span class="op">(</span>sample<span class="op">.</span>get_ptr<span class="op">());</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>player<span class="op">-&gt;</span>set_loop<span class="op">(</span><span class="kw">false</span><span class="op">);</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>player<span class="op">-&gt;</span>set_volume_db<span class="op">(</span><span class="fl">0.0</span><span class="bu">f</span><span class="op">);</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>player<span class="op">-&gt;</span>play<span class="op">();</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>root<span class="op">-&gt;</span>add_child<span class="op">(</span>player<span class="op">);</span></span></code></pre></div>
+<h3 id="import-an-obj-model">Import an OBJ model</h3>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>Ref<span class="op">&lt;</span>ArrayMesh<span class="op">&gt;</span> mesh<span class="op">;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>ObjLoader<span class="op">::</span>load<span class="op">(</span><span class="st">&quot;test_data/i15.obj&quot;</span><span class="op">,</span> mesh<span class="op">);</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>MeshInstance<span class="op">*</span> model <span class="op">=</span> <span class="kw">new</span> MeshInstance<span class="op">();</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>model<span class="op">-&gt;</span>set_mesh<span class="op">(</span>mesh<span class="op">);</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>root<span class="op">-&gt;</span>add_child<span class="op">(</span>model<span class="op">);</span></span></code></pre></div>
+</body>
+</html>
